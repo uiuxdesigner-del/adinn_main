@@ -6,7 +6,7 @@ import { CaseFilm } from "@/components/home/case-film";
 import { CtaLink } from "@/components/cta-link";
 import { Container, CtaBanner } from "@/components/ui";
 import { cases } from "@/lib/cases";
-import { enquiryHref } from "@/lib/navigation";
+import { enquiryHref, SERVICES_HREF } from "@/lib/navigation";
 import { serviceDetails } from "@/lib/services";
 import { verticalPages } from "@/lib/vertical-pages";
 import { verticals } from "@/lib/verticals";
@@ -47,7 +47,7 @@ export default async function VerticalPage({ params }: Props) {
       <Container className="grid items-center gap-10 pt-8 pb-12 md:pt-12 md:pb-16 lg:grid-cols-[1.05fr_1fr] lg:gap-14">
         <div>
           <p className="text-note text-ash">
-            <Link href="/#services" className="link">
+            <Link href={SERVICES_HREF} className="link">
               Adinn services
             </Link>
             <span aria-hidden="true"> / </span>

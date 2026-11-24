@@ -1,15 +1,15 @@
 import Image from "next/image";
 import { CaseFilm } from "@/components/home/case-film";
-import { ServicesCarousel, type ServiceSlide } from "@/components/home/services-carousel";
+import { ServicesShowcase, type ShowcaseItem } from "@/components/home/services-showcase";
 import { ContactOptions } from "@/components/contact-options";
 import { CtaLink } from "@/components/cta-link";
 import { EnquiryForm } from "@/components/enquiry-form";
-import { Container, Photo } from "@/components/ui";
-import { contact } from "@/config/site";
+import { Container } from "@/components/ui";
 import { cases } from "@/lib/cases";
 import { clients } from "@/lib/clients";
-import { networkFigures } from "@/lib/company";
 import { ENQUIRY_HREF, enquiryHref } from "@/lib/navigation";
+import { SolutionCards } from "@/components/home/solution-cards";
+import { WhyTrust } from "@/components/home/why-trust";
 import { serviceDetails } from "@/lib/services";
 import { solutions } from "@/lib/solutions";
 import { verticals } from "@/lib/verticals";
@@ -95,48 +95,13 @@ export function ClientTrust() {
 
 export function Solutions() {
   return (
-    <section id="solutions" aria-labelledby="solutions-heading" className="bg-line py-12 md:py-16">
+    <section id="solutions" aria-labelledby="solutions-heading" className="sx-section">
       <Container>
-        <Heading id="solutions-heading" title="Solutions built around your business needs">
-          Start from what you want to achieve. Each solution combines the services that work together
-          for that goal.
-        </Heading>
-        <ol className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {solutions.map((s) => (
-            <li key={s.id} className="flex flex-col rounded-2xl bg-white p-6">
-              <h3 className="text-h2">{s.title}</h3>
-              <dl className="mt-4 space-y-3 text-ash">
-                <div>
-                  <dt className="font-medium text-ink">The challenge</dt>
-                  <dd>{s.challenge}</dd>
-                </div>
-                <div>
-                  <dt className="font-medium text-ink">Our approach</dt>
-                  <dd>{s.approach}</dd>
-                </div>
-                <div>
-                  <dt className="font-medium text-ink">Services combined</dt>
-                  <dd>{s.services.map(name).join(", ")}</dd>
-                </div>
-                <div>
-                  <dt className="font-medium text-ink">Intended outcome</dt>
-                  <dd>{s.outcome}</dd>
-                </div>
-              </dl>
-              <div className="mt-auto pt-5">
-                <CtaLink
-                  href={enquiryHref(`solution:${s.id}`)}
-                  label={`solution_${s.id}`}
-                  className="link inline-block py-1"
-                >
-                  {s.cta}
-                  <span aria-hidden="true"> →</span>
-                  <span className="sr-only">: {s.title}</span>
-                </CtaLink>
-              </div>
-            </li>
-          ))}
-        </ol>
+        <h2 id="solutions-heading" className="sx-heading">
+          Solutions built around your business needs
+        </h2>
+        <p className="sx-intro">Start with your goal. We connect the right services.</p>
+        <SolutionCards solutions={solutions} />
       </Container>
     </section>
   );
@@ -153,22 +118,44 @@ export function StoryIntro() {
   );
 }
 
+/**
+ * Illustrative service images (public/services/*.webp, 16:9, supplied for this section; not client campaigns). The section
+ * fits each image to its height, so only the horizontal focal point matters: it keeps the subject (billboard, vehicle,
+ * kiosk, sign...) in view where narrow screens crop the sides.
+ */
+const servicePhotoPos: Record<string, string> = {
+  outdoor: "85% 50%",
+  roadshows: "65% 50%",
+  events: "75% 50%",
+  signage: "70% 50%",
+  fixtures: "65% 50%",
+  printing: "63% 50%",
+  wall: "80% 50%",
+  digital: "70% 50%",
+};
+
+const listNames = (ids: string[]) => {
+  const n = ids.map(name);
+  return `${n.length > 1 ? `${n.slice(0, -1).join(", ")} and ${n[n.length - 1]}` : n[0]}.`;
+};
+
 export function Services() {
-  const slides: ServiceSlide[] = serviceDetails.map((d, k) => {
+  const items: ShowcaseItem[] = serviceDetails.map((d) => {
     const v = verticals.find((x) => x.id === d.id)!;
+    const short = v.action.replace(/^Explore\s+/, ""); // "Outdoor", "Retail Fixtures", ...
     return {
       id: d.id,
-      no: String(k + 1).padStart(2, "0"),
       label: v.name,
-      heading: d.achieves,
-      body: d.delivers,
-      connects: `${d.connects.map(name).join(", ")}. ${d.connectNote}`,
-      cta: v.action.replace(/^Explore/, "Discuss"),
-      image: `/story/${d.id === "roadshows" ? "roadshow" : d.id}-1200.webp`,
-      alt: `${v.name}: an illustrative Adinn campaign scene`,
+      ...d.showcase,
+      works: listNames(d.connects),
+      discuss: { label: `Discuss ${short}`, href: enquiryHref(`service:${d.id}`) },
+      about: { label: `About ${short}`, href: `/verticals/${d.id}` },
+      image: `/services/${d.id}.webp`,
+      alt: `${v.name}: an illustrative scene`,
+      pos: servicePhotoPos[d.id] ?? "50% 40%",
     };
   });
-  return <ServicesCarousel slides={slides} />;
+  return <ServicesShowcase items={items} />;
 }
 
 export function Cases() {
@@ -244,81 +231,7 @@ export function Cases() {
 }
 
 export function WhyAdinn() {
-  const offices = contact.offices.map((o) => o.name);
-  const strengths = [
-    {
-      title: "Experience",
-      fact: "More than 24 years in advertising, as stated by Adinn.",
-      means: "You are briefing a team with long experience in the business, across outdoor, events, retail and digital.",
-    },
-    {
-      title: "Production infrastructure",
-      fact: "Signage, fixtures, printing and event fabrication are made by Adinn, which also lists its own fleet and sites.",
-      means: "The people planning your campaign work alongside the people producing it, so a change to the brief reaches production directly.",
-      figures: true,
-    },
-    {
-      title: "Geographical reach",
-      fact: `Offices in ${offices.slice(0, -1).join(", ")} and ${offices.at(-1)}, with a strong base in Tamil Nadu and hoardings around South India.`,
-      means: "A campaign can be planned across several cities and towns through one team.",
-    },
-    {
-      title: "Integrated capabilities",
-      fact: "Outdoor, roadshows, events, signage, fixtures, printing, walls and digital are delivered by one company.",
-      means: "One brief reaches every channel, so the message you see on the street is the one people find online.",
-    },
-    {
-      title: "On-ground execution",
-      fact: "Where the service allows, roadshows are GPS-enabled and wall work is geo-tagged. Events use trained on-ground teams and signage is installed by Adinn.",
-      means: "Delivery can be followed and recorded location by location, not only handed over at the end.",
-    },
-  ];
-  return (
-    <section aria-labelledby="why-heading" className="py-12 md:py-16">
-      <Container>
-        <Heading id="why-heading" title="Why trust Adinn">
-          Practical reasons to choose Adinn, and what each one means for your project.
-        </Heading>
-        <div className="mt-8 grid gap-10 lg:grid-cols-[1.4fr_1fr] lg:gap-14">
-          <ol className="space-y-7">
-            {strengths.map((x, i) => (
-              <li key={x.title} className="grid grid-cols-[2.25rem_1fr] gap-x-4">
-                <span aria-hidden="true" className="text-h3 text-brand">
-                  {String(i + 1).padStart(2, "0")}
-                </span>
-                <div>
-                  <h3 className="text-h3">{x.title}</h3>
-                  <p className="mt-1 text-ash">{x.fact}</p>
-                  {x.figures && (
-                    <dl className="mt-3 grid gap-3 sm:grid-cols-3">
-                      {networkFigures.map((f) => (
-                        <div key={f.label} className="rounded-xl border border-line p-4">
-                          <dt className="text-h2">{f.value}</dt>
-                          <dd className="mt-1 text-ash">{f.label}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                  )}
-                  <p className="mt-2">
-                    <span className="font-medium text-ink">What it means for you: </span>
-                    <span className="text-ash">{x.means}</span>
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ol>
-          <div className="space-y-5">
-            <Photo image="production" aspect="aspect-[4/3]" sizes="(min-width: 1024px) 420px, 100vw" />
-            <Photo image="printing" aspect="aspect-[4/3]" sizes="(min-width: 1024px) 420px, 100vw" />
-            <p className="text-note text-ash">
-              Illustrative photographs of sign painting and printing; they are not Adinn’s own sites or
-              staff. Figures are as stated by Adinn and have not been independently audited.
-            </p>
-          </div>
-        </div>
-      </Container>
-    </section>
-  );
+  return <WhyTrust />;
 }
 
 export function FinalConversion() {

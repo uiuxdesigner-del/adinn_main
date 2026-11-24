@@ -1,0 +1,392 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { CSSProperties, KeyboardEvent, PointerEvent } from "react";
+import { photos } from "@/lib/images";
+import { gsap } from "@/lib/gsap";
+
+/**
+ * "Why trust Adinn": five photographs on one continuous cylinder that turns slowly, can be dragged (with short momentum) and
+ * stepped with the arrow keys. Styles: `.wt-*` in globals.css.
+ *
+ * Geometry: every panel has the same physical size. A single position `p` (in panels) says how far the cylinder has turned;
+ * each panel's place on the arc (its slot, -5..5) follows from `p`, and from the slot its angle, x, depth and visibility. The
+ * centre slot faces the viewer and is nearest; panels turn and recede towards both edges, and perspective makes them smaller.
+ * Two copies of the five panels run round the cylinder so it loops with no reset; panels fade only far out at the edges, where
+ * they are nearly edge-on. The second copy is hidden from assistive technology and has nothing focusable.
+ *
+ * Motion runs on GSAP's ticker (the site's one animation-frame source) and only while the section is on screen and the tab is
+ * visible. Automatic turning pauses on hover, focus, drag and the Pause control; reduced motion disables it and momentum.
+ * The photographs are illustrative: they do not show Adinn's staff, facilities or completed projects.
+ */
+const panels = [
+  {
+    label: "24+ years of experience",
+    src: "/services/outdoor.webp",
+    alt: "Illustrative: a roadside billboard on its steel structure beside a wide city road",
+    pos: "80% 40%",
+  },
+  {
+    label: "Reach across cities and towns",
+    src: "/services/roadshows.webp",
+    alt: "Illustrative: a roadshow vehicle with a large LED screen, with a promoter talking to passers-by",
+    pos: "88% 55%",
+  },
+  {
+    label: "In-house production",
+    src: photos.production.src,
+    alt: "Illustrative: a sign painter finishing a roadside sign by hand",
+    pos: photos.production.position,
+  },
+  {
+    label: "Eight connected services",
+    src: "/services/printing.webp",
+    alt: "Illustrative: a branded in-store display with matching shelf strips, a counter unit and a product standee",
+    pos: "56% 50%",
+  },
+  {
+    label: "On-ground execution",
+    src: "/trust/installation-team.webp",
+    alt: "Illustrative: a team in hi-vis vests working on scaffolding against a building",
+    pos: "55% 45%",
+  },
+];
+
+const N = panels.length;
+const COPIES = 2;
+const TOTAL = N * COPIES;
+const AUTO = N / 52; // panels per second: one full cycle of five in about 52 s
+const MAX_V = 7; // panels per second: the fastest a fling may turn the cylinder
+const START = 2; // "In-house production" starts in the centre
+
+type Geo = { w: number; h: number; step: number; r: number; persp: number; pxPerPanel: number; labelFade: [number, number] };
+
+/** Panel size and curvature for the gallery's width: a strong arc on desktop, gentler on narrow screens. */
+function geometry(width: number): Geo {
+  const wide = width >= 1024;
+  const mid = width >= 640;
+  const w = wide ? Math.min(width * 0.25, 400) : mid ? width * 0.34 : width * 0.62;
+  const h = wide ? w * 0.84 : mid ? w * 0.86 : w * 1.02;
+  const step = wide ? 24 : mid ? 23 : 21; // degrees between neighbouring panels (outer pair at about 48 degrees on desktop)
+  const gap = w * 0.06;
+  const r = (w + gap) / (2 * Math.sin(((step / 2) * Math.PI) / 180)); // neighbours sit one panel width (+ gap) apart
+  // where labels start and finish fading (in panels from the centre): on narrow screens the outer labels go first
+  const labelFade: [number, number] = wide ? [2.35, 2.95] : [1.45, 1.85];
+  return { w, h, step, r, persp: wide ? 1500 : mid ? 1250 : 1000, pxPerPanel: w + gap, labelFade };
+}
+
+/** Server-render size (a 1280px-wide gallery) until the real width is measured. */
+const G0 = geometry(1280);
+
+const wrap = (s: number) => {
+  let x = ((s % TOTAL) + TOTAL) % TOTAL;
+  if (x >= TOTAL / 2) x -= TOTAL;
+  return x;
+};
+
+export function WhyTrust() {
+  const stage = useRef<HTMLDivElement>(null);
+  const items = useRef<(HTMLLIElement | null)[]>([]);
+  const labels = useRef<(HTMLParagraphElement | null)[]>([]);
+  const geo = useRef<Geo>(G0);
+  const st = useRef({
+    p: START,
+    v: AUTO,
+    keyTarget: null as number | null,
+    drag: null as null | { id: number; x0: number; y0: number; p0: number; active: boolean; samples: { t: number; x: number }[] },
+    hover: false,
+    focus: false,
+    paused: false,
+    reduced: false,
+  });
+  const [paused, setPaused] = useState(false);
+  const [reduced, setReduced] = useState(false);
+  const [ready, setReady] = useState(false);
+
+  /** Places every panel for the current position. */
+  const render = useCallback(() => {
+    const g = geo.current;
+    const { p } = st.current;
+    for (let i = 0; i < TOTAL; i++) {
+      const el = items.current[i];
+      if (!el) continue;
+      const s = wrap(i - p);
+      const deg = s * g.step;
+      const rad = (deg * Math.PI) / 180;
+      const x = g.r * Math.sin(rad);
+      const z = g.r * Math.cos(rad) - g.r;
+      const a = Math.abs(s);
+      const op = a <= 2.35 ? 1 : a >= 2.95 ? 0 : 1 - (a - 2.35) / 0.6; // fade only far out, where a panel is nearly edge-on
+      el.style.transform = `translate3d(${x.toFixed(2)}px,0,${z.toFixed(2)}px) rotateY(${deg.toFixed(3)}deg)`;
+      el.style.opacity = op.toFixed(3);
+      el.style.visibility = op === 0 ? "hidden" : "";
+      el.style.zIndex = String(100 - Math.round(a * 10));
+      const lb = labels.current[i];
+      if (lb) {
+        lb.style.transform = `rotateY(${(-deg).toFixed(3)}deg)`; // labels turn back to face the viewer
+        const [f0, f1] = g.labelFade;
+        lb.style.opacity = (a <= f0 ? 1 : a >= f1 ? 0 : 1 - (a - f0) / (f1 - f0)).toFixed(3);
+      }
+    }
+  }, []);
+
+  // Size the cylinder to the gallery and keep it sized.
+  useLayoutEffect(() => {
+    const el = stage.current;
+    if (!el) return;
+    const fit = () => {
+      const g = geometry(el.clientWidth);
+      geo.current = g;
+      el.style.setProperty("--w", `${g.w}px`);
+      el.style.setProperty("--h", `${g.h}px`);
+      el.style.setProperty("--persp", `${g.persp}px`);
+      render();
+    };
+    fit();
+    setReady(true);
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [render]);
+
+  // Reduced motion: no automatic turning and no momentum.
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const set = () => {
+      st.current.reduced = mq.matches;
+      if (mq.matches) st.current.v = 0;
+      setReduced(mq.matches);
+    };
+    set();
+    mq.addEventListener("change", set);
+    return () => mq.removeEventListener("change", set);
+  }, []);
+
+  // The motion loop, only while the gallery is on screen and the tab is visible.
+  useEffect(() => {
+    const el = stage.current;
+    if (!el) return;
+    const tick = (_t: number, deltaMs: number) => {
+      const s = st.current;
+      const dt = Math.min(deltaMs / 1000, 0.05);
+      if (s.drag?.active) return; // the pointer moves it directly
+      if (s.keyTarget !== null) {
+        s.p += (s.keyTarget - s.p) * (1 - Math.exp(-dt / 0.12));
+        if (Math.abs(s.keyTarget - s.p) < 0.002) {
+          s.p = s.keyTarget;
+          s.keyTarget = null;
+        }
+        s.v = 0;
+      } else {
+        const idle = s.hover || s.focus || s.paused || s.reduced;
+        const target = idle ? 0 : AUTO;
+        // momentum (and pausing) eases towards the target speed: no jump and no direction snap
+        s.v += (target - s.v) * (1 - Math.exp(-dt / (Math.abs(s.v) > AUTO * 2 ? 0.55 : 0.35)));
+        s.p += s.v * dt;
+      }
+      render();
+    };
+    let on = false;
+    let visible = false;
+    const sync = () => {
+      const want = visible && document.visibilityState === "visible";
+      if (want && !on) gsap.ticker.add(tick);
+      if (!want && on) gsap.ticker.remove(tick);
+      on = want;
+    };
+    const io = new IntersectionObserver((es) => {
+      visible = es.some((e) => e.isIntersecting);
+      sync();
+    });
+    io.observe(el);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      io.disconnect();
+      document.removeEventListener("visibilitychange", sync);
+      if (on) gsap.ticker.remove(tick);
+    };
+  }, [render]);
+
+  /* ---- dragging: mouse at once, touch only after a clear horizontal gesture (vertical page scrolling stays native) ---- */
+  const begin = (e: PointerEvent<HTMLDivElement>) => {
+    const s = st.current;
+    if (!s.drag) return;
+    s.drag.active = true;
+    s.drag.x0 = e.clientX;
+    s.drag.p0 = s.p;
+    s.keyTarget = null;
+    s.v = 0;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    e.currentTarget.dataset.drag = "";
+  };
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    const s = st.current;
+    s.drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, p0: s.p, active: false, samples: [{ t: e.timeStamp, x: e.clientX }] };
+    if (e.pointerType === "mouse") begin(e);
+  };
+  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    const s = st.current;
+    const d = s.drag;
+    if (!d || d.id !== e.pointerId) return;
+    if (!d.active) {
+      const dx = Math.abs(e.clientX - d.x0);
+      const dy = Math.abs(e.clientY - d.y0);
+      if (dy > 8 && dy > dx) {
+        s.drag = null; // a vertical gesture: leave it to the page
+        return;
+      }
+      if (dx > 8 && dx > dy * 1.2) begin(e);
+      else return;
+    }
+    s.p = d.p0 - (e.clientX - d.x0) / geo.current.pxPerPanel; // direct 1:1 with the pointer
+    d.samples.push({ t: e.timeStamp, x: e.clientX });
+    if (d.samples.length > 8) d.samples.shift();
+    render();
+  };
+  const end = (e: PointerEvent<HTMLDivElement>, cancelled: boolean) => {
+    const s = st.current;
+    const d = s.drag;
+    if (!d || d.id !== e.pointerId) return;
+    s.drag = null;
+    delete e.currentTarget.dataset.drag;
+    // while the pointer was captured no leave event arrives: decide "hovering" from where the pointer actually is now
+    if (e.pointerType === "mouse") {
+      const r = e.currentTarget.getBoundingClientRect();
+      s.hover = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    }
+    if (!d.active) return;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    // release velocity from the last ~100 ms of movement, clamped; none under reduced motion or on cancel
+    const recent = d.samples.filter((x) => e.timeStamp - x.t < 100);
+    let v = 0;
+    if (!cancelled && recent.length > 1) {
+      const a = recent[0];
+      const b = recent[recent.length - 1];
+      const dt = (b.t - a.t) / 1000;
+      if (dt > 0) v = -(b.x - a.x) / dt / geo.current.pxPerPanel;
+    }
+    s.v = s.reduced ? 0 : Math.max(-MAX_V, Math.min(MAX_V, v));
+  };
+
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    const s = st.current;
+    const base = s.keyTarget ?? Math.round(s.p);
+    const to = base + (e.key === "ArrowRight" ? 1 : -1);
+    if (s.reduced) {
+      s.p = to;
+      s.keyTarget = null;
+      render();
+    } else s.keyTarget = to;
+  };
+
+  const togglePause = () => {
+    const next = !st.current.paused;
+    st.current.paused = next;
+    setPaused(next);
+  };
+
+  return (
+    <section aria-labelledby="why-heading" className="wt">
+      <h2 id="why-heading" className="wt-heading">
+        Why trust Adinn
+      </h2>
+      <div
+        className="wt-gallery"
+        onFocus={(e) => {
+          // only keyboard focus pauses (a mouse press on the gallery also focuses it, and must not stop the turning)
+          st.current.focus = e.target.matches(":focus-visible");
+        }}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) st.current.focus = false;
+        }}
+      >
+        <div
+          ref={stage}
+          className="wt-stage"
+          data-ready={ready ? "" : undefined}
+          tabIndex={0}
+          role="region"
+          aria-roledescription="carousel"
+          aria-label="Why trust Adinn: five reasons. Use the left and right arrow keys to turn the gallery."
+          style={{ "--w": `${G0.w}px`, "--h": `${G0.h}px`, "--persp": `${G0.persp}px` } as CSSProperties}
+          onKeyDown={onKey}
+          onPointerEnter={(e) => {
+            if (e.pointerType === "mouse") st.current.hover = true;
+          }}
+          onPointerLeave={(e) => {
+            if (e.pointerType === "mouse") st.current.hover = false;
+          }}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={(e) => end(e, false)}
+          onPointerCancel={(e) => end(e, true)}
+          onDragStart={(e) => e.preventDefault()}
+        >
+          <ul className="wt-ring">
+            {Array.from({ length: TOTAL }, (_, i) => {
+              const p = panels[i % N];
+              const clone = i >= N;
+              return (
+                <li
+                  key={i}
+                  ref={(el) => {
+                    items.current[i] = el;
+                  }}
+                  className="wt-item"
+                  aria-hidden={clone ? true : undefined}
+                >
+                  <div className="wt-card">
+                    <Image
+                      src={p.src}
+                      alt={clone ? "" : p.alt}
+                      fill
+                      draggable={false}
+                      sizes="(min-width: 1024px) 720px, (min-width: 640px) 60vw, 120vw"
+                      style={{ objectPosition: p.pos }}
+                    />
+                  </div>
+                  <p
+                    ref={(el) => {
+                      labels.current[i] = el;
+                    }}
+                    className="wt-label"
+                  >
+                    {p.label}
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+        {!reduced && (
+          <button type="button" className="wt-pause" onClick={togglePause}>
+            {paused ? (
+              <svg aria-hidden="true" viewBox="0 0 16 16" width="12" height="12">
+                <path d="M4.5 3v10l8-5z" fill="currentColor" />
+              </svg>
+            ) : (
+              <svg aria-hidden="true" viewBox="0 0 16 16" width="12" height="12">
+                <path d="M4.5 3h2.4v10H4.5zM9.1 3h2.4v10H9.1z" fill="currentColor" />
+              </svg>
+            )}
+            {paused ? "Play" : "Pause"}
+            <span className="sr-only"> the gallery</span>
+          </button>
+        )}
+      </div>
+      <div className="wt-foot">
+        <Link href="/about" className="btn btn-primary wt-btn">
+          More about Adinn
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16">
+            <path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </Link>
+      </div>
+    </section>
+  );
+}

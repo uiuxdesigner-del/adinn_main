@@ -5,16 +5,12 @@ import {
   Hero,
   Services,
   Solutions,
-  StoryIntro,
   WhyAdinn,
 } from "@/components/home/sections";
 import { ClientsShowcase } from "@/components/clients/clients-showcase";
 import { campaigns } from "@/lib/client-showcase";
-import { OutdoorStory } from "@/components/outdoor/outdoor-story";
-import { ShopStory } from "@/components/shop/shop-story";
-import { VisualStory } from "@/components/story/visual-story";
 import { contact, social } from "@/config/site";
-import { ENABLE_OOH_STORY } from "@/config/story";
+import { SHOW_SERVICES_SECTION } from "@/lib/navigation";
 import { safeHttpUrl } from "@/lib/links";
 import { siteUrl } from "@/lib/seo";
 
@@ -55,16 +51,7 @@ export default function HomePage() {
       <Hero />
       <ClientsShowcase campaigns={campaigns} />
       <Solutions />
-      <Services />
-      <StoryIntro />
-      {ENABLE_OOH_STORY ? (
-        <>
-          <OutdoorStory />
-          <ShopStory />
-        </>
-      ) : (
-        <VisualStory />
-      )}
+      {SHOW_SERVICES_SECTION && <Services />}
       <WhyAdinn />
       <Cases />
       <FinalConversion />

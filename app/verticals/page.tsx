@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { CapabilitiesStory } from "@/components/story/capabilities-story";
 import { VerticalCards } from "@/components/vertical-links";
 import { Container, CtaBanner, PageHeader } from "@/components/ui";
 import { ENQUIRY_HREF } from "@/lib/navigation";
@@ -32,6 +33,8 @@ export default function VerticalsPage() {
           columns="lg:grid-cols-3 xl:grid-cols-4"
         />
       </Container>
+
+      <CapabilitiesStory />
 
       <CtaBanner
         title="Not sure which team to contact?"

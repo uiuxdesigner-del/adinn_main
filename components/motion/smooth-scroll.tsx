@@ -4,6 +4,7 @@ import Lenis from "lenis";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { gsap, MOTION_OK, ScrollTrigger } from "@/lib/gsap";
+import { registerLenis } from "@/lib/scroll-lock";
 
 /**
  * The single owner of smooth scrolling and ScrollTrigger housekeeping.
@@ -100,6 +101,7 @@ export function SmoothScroll() {
 
     const onScroll = () => ScrollTrigger.update();
     lenis.on("scroll", onScroll);
+    registerLenis(lenis); // lets modals pause and resume this instance (lib/scroll-lock.ts)
 
     const tick = (time: number) => lenis.raf(time * 1000);
     gsap.ticker.add(tick);
@@ -108,6 +110,7 @@ export function SmoothScroll() {
     return () => {
       gsap.ticker.remove(tick);
       lenis.off("scroll", onScroll);
+      registerLenis(null);
       lenis.destroy();
       gsap.ticker.lagSmoothing(500, 33);
     };

@@ -1,6 +1,13 @@
+/**
+ * The homepage "Eight connected services" section (components/home/services-showcase.tsx). Hidden for now: set to true to show
+ * it again. While it is hidden, links that would jump to it go to the services overview page instead.
+ */
+export const SHOW_SERVICES_SECTION = false;
+export const SERVICES_HREF = SHOW_SERVICES_SECTION ? "/#services" : "/verticals";
+
 export const mainNav = [
   { href: "/#solutions", label: "Solutions" },
-  { href: "/#services", label: "Services" },
+  { href: SERVICES_HREF, label: "Services" },
   { href: "/work", label: "Our Work" },
   { href: "/about", label: "About Adinn" },
   { href: "/contact", label: "Contact" },

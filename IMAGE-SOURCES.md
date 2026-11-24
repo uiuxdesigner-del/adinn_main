@@ -62,3 +62,38 @@ Visible image captions were removed. Photographs are general-purpose illustratio
 
 - Uses the eight adinn.com service images already in `public/story/*-1200.webp` (see "Visual story" above) as both the thumbnails and the large picture. No new images were downloaded: they are Adinn's own published scenes and match the subjects, whereas web image search results would need per-image licences.
 - Copy comes from `lib/services.ts` (`achieves` as the heading, `delivers` as the body) and `lib/verticals.ts` (label and CTA). Same caveat as the story: the scenes look computer-generated and are not presented as specific client work.
+
+## Homepage "Solutions built around your business needs" (`components/home/solution-cards.tsx`)
+
+Downloaded 2026-11-23 into `public/solutions/` and re-encoded as WebP (resized, quality 78; no other edits). Each photograph is used once, in its card and, where listed, in that solution's popup. They are licensed stock / Wikimedia Commons photographs used **illustratively**: none shows an Adinn campaign, and the section says so in its popup captions and its "Photo credits" list (credits with licence links are shown in the section itself, which satisfies the CC BY / CC BY-SA attribution requirement). No images from adinn.com, the old site assets or the design references were used.
+
+| Local file | Used for | Creator / provider | Licence | Source page |
+|---|---|---|---|---|
+| launch-presenter.webp | Brand launches card + popup | Matheus Bertelli / Pexels | [Pexels License](https://www.pexels.com/license/) | [Pexels 34774346](https://www.pexels.com/photo/speaker-presenting-at-indoor-event-with-audience-34774346/) |
+| expansion-ad-van.webp | Market expansion (centre circle) + popup | Andrew Bone / Wikimedia Commons (via Flickr) | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | [File page](https://commons.wikimedia.org/wiki/File:2006_Piaggio_Porter_in_Swannery_Car_Park,_Weymouth,_UK_(front)_(33496774444).jpg) |
+| expansion-town-manali.webp | Market expansion circle | Swapnil Sharma / Pexels | [Pexels License](https://www.pexels.com/license/) | [Pexels 28738431](https://www.pexels.com/photo/bustling-street-market-scene-in-manali-india-28738431/) |
+| expansion-town-street.webp | Market expansion circle | Yogendra Singh / Pexels | [Pexels License](https://www.pexels.com/license/) | [Pexels 3444542](https://www.pexels.com/photo/people-walking-on-street-3444542/) |
+| expansion-town-market.webp | Market expansion circle | Peter Chirkov / Pexels | [Pexels License](https://www.pexels.com/license/) | [Pexels 10172978](https://www.pexels.com/photo/people-walking-in-the-market-10172978/) |
+| lead-conversation.webp | Lead generation card + popup | Antoni Shkraba / Pexels | [Pexels License](https://www.pexels.com/license/) | [Pexels 7144226](https://www.pexels.com/photo/photo-of-a-salesman-talking-to-a-customer-7144226/) |
+| retail-storefront.webp | Retail footfall card + popup | YIMING TANG / Pexels | [Pexels License](https://www.pexels.com/license/) | [Pexels 35254056](https://www.pexels.com/photo/35254056/) |
+| awareness-billboard.webp | Brand awareness card + popup | T. R. Shankar Raman / Wikimedia Commons | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [File page](https://commons.wikimedia.org/wiki/File:Bangalore_billboard_hoarding_IMG20180910111927.jpg) |
+| awareness-wall.webp | Brand awareness card | McKay Savage / Wikimedia Commons (via Flickr) | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | [File page](https://commons.wikimedia.org/wiki/File:India_-_Walls_-_P_James_Magic_Show_Ad_(4010474653).jpg) |
+| awareness-truck.webp | Brand awareness card | GT1976 / Wikimedia Commons | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [File page](https://commons.wikimedia.org/wiki/File:2017-09-14_(102)_MAN_TGL_in_Vienna.jpg) |
+
+Known gaps: no suitably licensed photograph of an Indian roadshow / LED promotional vehicle was found (the vehicles shown are in the UK and Austria and carry their original third-party advertising text); the storefront and the lead-generation photograph are not Indian settings; the painted-wall photograph is authentic but plain. Replace with Adinn's own approved campaign photography when available.
+
+## Homepage "Eight connected services" backgrounds (`components/home/services-showcase.tsx`)
+
+- `public/services/{outdoor,roadshows,events,signage,fixtures,printing,wall,digital}.webp`: eight illustrative service images supplied by the site owner on 2026-11-23 (1672x941), re-encoded as WebP (quality 84, no other edits). They replace the adinn.com scenes previously used here. They are illustrations of each service, not documented client campaigns; the storefront sign mark and on-pack graphics are generic.
+
+## Homepage "Why trust Adinn" (`components/home/why-trust.tsx`)
+
+Illustrative imagery (captioned as such on the page); none shows Adinn's staff, facilities or completed projects.
+
+| Panel | Local file | Source |
+|---|---|---|
+| 24+ years of experience | `public/services/outdoor.webp` | owner-supplied illustrative image (see above) |
+| Reach across cities and towns | `public/services/roadshows.webp` | owner-supplied illustrative image |
+| In-house production | `public/images/production-sign-painter-wayanad.jpg` | Ingo Mehling, CC BY-SA 4.0, Wikimedia Commons (credited in the footer) |
+| Eight connected services | `public/services/printing.webp` | owner-supplied illustrative image |
+| On-ground execution | `public/trust/installation-team.webp` | Darya Sannikova / Pexels, [Pexels License](https://www.pexels.com/license/), [Pexels 2209529](https://www.pexels.com/photo/men-on-brown-scaffolding-2209529/). Downloaded 2026-11-23, resized to 1100px WebP. Shows building work on scaffolding, not sign installation: replace when a suitable installation photograph is available. |

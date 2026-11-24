@@ -10,3 +10,10 @@
  * Assets and alignment: components/outdoor/ASSETS.md.
  */
 export const ENABLE_OOH_STORY = true;
+
+/**
+ * The page that hosts the scroll stories ("Experience the capabilities": components/story/capabilities-story.tsx). They used to
+ * run on the homepage; they now live on the Services page. The header floats over this page (as on the homepage) so the pinned
+ * scenes run to the top of the screen.
+ */
+export const STORY_PATH = "/verticals";

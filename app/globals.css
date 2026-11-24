@@ -1141,254 +1141,407 @@ html[data-restoring] #shop-story {
   pointer-events: none;
 }
 
-/* ---------------------------------------------------------------- Eight connected services (home carousel) */
-.sc {
-  background: #faf6f0;
+/* ---------------------------------------------------------------- Eight connected services (components/home/services-showcase.tsx)
+   All rules are scoped to .es-*. A full-bleed service photograph, a heading and eight icon tabs over it, and a white card in a frosted frame. */
+.es {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #2b2d2a; /* never seen: a photograph is always on screen; only guards the first paint */
   color: #111111;
-  padding: 2.5rem 0 3rem;
+  scroll-margin-top: 4.5rem;
 }
-.sc-wrap {
-  margin: 0 auto;
+.es-bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden; /* the push between the photographs is clipped to this viewport */
+}
+/* One photograph is shown (data-on). During a push the controller makes the outgoing and incoming ones visible and moves both
+   together by one container width (transform only), then clears its inline styles. No fading. */
+.es-photo {
+  object-fit: cover;
+  visibility: hidden;
+  z-index: 1;
+}
+.es-photo[data-on] {
+  visibility: visible;
+}
+/* restrained contrast only: a light wash behind the heading, a soft shade behind the white tab labels */
+.es-wash {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  /* local only: a soft light patch behind the heading, and a dark band behind the tab row that eases off under the card */
+  background:
+    radial-gradient(ellipse 50% 13rem at 20% 8rem, rgba(247, 247, 244, 0.78) 0%, rgba(247, 247, 244, 0.5) 50%, rgba(247, 247, 244, 0) 100%),
+    linear-gradient(180deg, rgba(14, 15, 14, 0) 16rem, rgba(14, 15, 14, 0.42) 21rem, rgba(14, 15, 14, 0.42) 28rem, rgba(14, 15, 14, 0.2) 38rem, rgba(14, 15, 14, 0.2) 100%);
+}
+
+.es-inner {
+  position: relative;
   width: 100%;
-  max-width: 1360px;
-  padding: 0 1rem;
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: 3.25rem 1rem 1.25rem;
 }
-.sc-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
+.es-eyebrow {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: #c41d25;
 }
-.sc-title {
-  font-size: 1.5rem;
-  line-height: 1.2;
-  font-weight: 400;
-  letter-spacing: -0.01em;
-}
-.sc-count {
-  font-size: 1.125rem;
-  color: #6b6b6b;
-  white-space: nowrap;
-}
-.sc-count b {
-  color: #111111;
-  font-weight: 600;
-}
-.sc-body {
+/* every heading shares one cell, so a longer one never shifts the tabs below */
+.es-heroes {
   display: grid;
-  gap: 1.25rem;
-  margin-top: 1.25rem;
-  grid-template-areas: "stage" "rail" "copy";
+  max-width: 34rem;
+  margin-top: 0.625rem;
 }
-.sc-stage {
-  grid-area: stage;
+.es-hero {
+  grid-area: 1 / 1;
+  font-size: 1.875rem;
+  line-height: 1.12;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  color: #111111;
+  visibility: hidden;
 }
-.sc-rail {
-  grid-area: rail;
-  display: flex;
-  gap: 0.625rem;
-  overflow-x: auto;
-  padding: 0.25rem 0.125rem 0.5rem;
-  list-style: none;
-  scrollbar-width: none;
+.es-hero.is-on {
+  visibility: visible;
 }
-.sc-rail::-webkit-scrollbar {
-  display: none;
+/* SplitText renders its root as inline-block; here it must lay out exactly like the plain heading, so the card never changes height */
+.es-hero.split-parent,
+.es-heading.split-parent {
+  display: block;
 }
-.sc-copy {
-  grid-area: copy;
+
+/* Below desktop the section is tall and narrow. The heading sits on a calm light band; the photograph starts just under it
+   (fading in), is framed only as tall as the area down to the card so it is not over-zoomed, and fades into the dark base
+   beneath the card. The tabs sit lower so the subject has clear space between heading and tabs. */
+@media (max-width: 1023.98px) {
+  .es {
+    background: linear-gradient(180deg, #f5f5f2 0, #f5f5f2 14rem, #2b2d2a 14rem);
+  }
+  .es-bg {
+    top: 10.5rem;
+    bottom: auto;
+    height: 30rem;
+    -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 2.5rem);
+    mask-image: linear-gradient(180deg, transparent 0, #000 2.5rem);
+  }
+  /* the heading is off the photograph here: only the dark band behind the tab row remains */
+  .es-wash {
+    background: linear-gradient(180deg, rgba(14, 15, 14, 0) 11rem, rgba(14, 15, 14, 0.42) 14.5rem, rgba(14, 15, 14, 0.42) 25rem, rgba(14, 15, 14, 0.2) 100%);
+  }
+  .es-bg::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    z-index: 4;
+    height: 9rem;
+    background: linear-gradient(180deg, rgba(43, 45, 42, 0) 0%, #2b2d2a 100%);
+  }
 }
-.sc-thumb {
+
+/* ---- the eight service tabs, straight over the photograph ---- */
+.es-tabs {
+  position: relative; /* the shared highlight is positioned against the tab row */
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem 0.25rem;
+  margin-top: 13.5rem; /* phones: clear space for the photograph between the heading and tabs (tablet and desktop override) */
+}
+/* Every tab reserves the same padding and a transparent border, so the selected tab's frosted box appears without moving
+   anything. The box hugs the icon and label (justify-self: center) and matches the other tabs in its row (stretch). */
+.es-tab {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.375rem;
-  background: none;
-  border: 0;
-  padding: 0;
+  justify-self: center;
+  gap: 0.4375rem;
+  min-height: 4.75rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid transparent;
+  border-radius: 0.875rem;
+  color: rgba(255, 255, 255, 0.72);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
   cursor: pointer;
-  color: #555555;
+  transition: color 0.2s ease;
 }
-.sc-thumbimg {
-  position: relative;
-  display: block;
-  width: 4.25rem;
-  height: 3.5rem;
-  overflow: hidden;
-  border-radius: 0.625rem;
-  border: 2px solid transparent;
-  background: #e5e5e5;
-  transition: border-color 0.2s ease, transform 0.2s ease;
+.es-icon {
+  width: 2rem;
+  height: 2rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
 }
-.sc-thumb:hover .sc-thumbimg {
-  transform: translateY(-1px);
-}
-.sc-thumb[aria-current="true"] .sc-thumbimg {
-  border-color: #d6212a;
-}
-.sc-no {
-  font-size: 0.9375rem;
+.es-tablabel {
+  max-width: 9rem;
+  font-size: 0.8125rem;
+  line-height: 1.25;
   font-weight: 500;
+  text-align: center;
+  text-wrap: balance;
 }
-.sc-thumb[aria-current="true"] .sc-no {
-  color: #d6212a;
-  font-weight: 700;
+.es-tab:hover {
+  color: rgba(255, 255, 255, 0.92);
 }
-.sc-thumb:focus-visible,
-.sc-btn:focus-visible,
-.sc-cta:focus-visible {
-  outline: 2px solid #111111;
-  outline-offset: 3px;
-}
-.sc-label {
-  font-size: 0.9375rem;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: #555555;
-}
-.sc-h {
-  margin-top: 0.75rem;
-  font-size: 2rem;
-  line-height: 1.12;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-.sc-p {
-  margin-top: 1rem;
-  font-size: 1.0625rem;
-  line-height: 1.6;
-  max-width: 28rem;
-}
-.sc-cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin-top: 1.5rem;
-  min-height: 3.25rem;
-  padding: 0.75rem 1.75rem;
-  border-radius: 0.5rem;
-  background: #d6212a;
-  color: #ffffff;
-  font-size: 1.125rem;
-  font-weight: 600;
-  transition: background-color 0.18s ease;
-}
-.sc-cta:hover {
-  background: #b81b23;
-}
-.sc-arrow {
-  transition: transform 0.18s ease;
-}
-.sc-cta:hover .sc-arrow {
-  transform: translateX(3px);
-}
-.sc-frame {
+.es-tab {
   position: relative;
-  width: 100%;
-  aspect-ratio: 6 / 5;
-  overflow: hidden;
-  border-radius: 1.5rem;
-  background: #e5e5e5;
+  z-index: 1; /* above the moving highlight */
 }
-.sc-pic {
+.es-tab[aria-selected="true"] {
+  color: #ffffff;
+  text-shadow: none;
+}
+/* ONE shared frosted highlight that travels to the selected tab's measured bounds (set by the component). Until it has been
+   measured, the selected tab carries the same look itself, so there is never a moment without a selected box. */
+.es-hl,
+.es-tabs:not([data-hl]) .es-tab[aria-selected="true"] {
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  border-radius: 0.875rem;
+  background: rgba(20, 22, 20, 0.34);
+  -webkit-backdrop-filter: blur(12px) saturate(1.2);
+  backdrop-filter: blur(12px) saturate(1.2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+.es-hl {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.es-tabs:not([data-hl]) .es-hl {
   visibility: hidden;
 }
-.sc-pic-on {
-  visibility: visible;
-  animation: sc-slide 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+.es-tab[aria-selected="true"] .es-icon {
+  filter: none;
 }
-.sc-in {
-  animation: sc-rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+.es-tab:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
 }
-@keyframes sc-slide {
-  from {
-    transform: translateX(calc(var(--d, 1) * 7%)) scale(1.02);
-    opacity: 0.001;
-  }
-  to {
-    transform: none;
-    opacity: 1;
-  }
+
+/* ---- frosted frame + white card ---- */
+.es-frame {
+  margin-top: 1.25rem;
+  padding: 0.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 1.5rem;
+  background: rgba(255, 255, 255, 0.16);
+  -webkit-backdrop-filter: blur(14px) saturate(1.15);
+  backdrop-filter: blur(14px) saturate(1.15);
+  box-shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.45);
 }
-@keyframes sc-rise {
-  from {
-    transform: translateY(10px);
-    opacity: 0;
-  }
-  to {
-    transform: none;
-    opacity: 1;
-  }
+.es-card {
+  display: grid;
+  border-radius: 1.125rem;
+  background: #ffffff;
+  padding: 1.5rem 1.25rem;
 }
-.sc-ctrl {
+.es-panel {
+  display: none;
+  gap: 1.75rem;
+}
+.es-panel.is-on {
+  display: grid;
+}
+.es-label {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: #c41d25;
+}
+.es-heading {
+  margin-top: 0.375rem;
+  font-size: 1.5rem;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #111111;
+}
+.es-body {
+  margin-top: 0.75rem;
+  font-size: 1rem;
+  line-height: 1.65;
+  color: #4a4a4a;
+}
+.es-sub {
+  margin-top: 1.5rem;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: #111111;
+}
+.es-sub-first {
+  margin-top: 0;
+}
+.es-care {
+  display: grid;
+  gap: 0.375rem;
+  margin-top: 0.625rem;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: #333333;
+}
+.es-works {
+  margin-top: 0.625rem;
+  font-size: 1rem;
+  line-height: 1.55;
+  color: #222222;
+}
+
+/* ---- buttons: content-sized, 46px tall, 20px side padding, 16px arrow ---- */
+.es-actions {
   display: flex;
-  justify-content: flex-end;
-  gap: 0.875rem;
-  margin-top: 1rem;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
 }
-.sc-btn {
+.es-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 3rem;
-  height: 3rem;
-  border-radius: 9999px;
-  border: 1.5px solid #111111;
-  background: transparent;
-  color: #111111;
-  cursor: pointer;
-  transition: background-color 0.18s ease, color 0.18s ease;
+  gap: 0.5rem;
+  height: 2.875rem;
+  padding: 0 1.25rem;
+  border-radius: 0.625rem;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
-.sc-btn:hover {
+.es-arrow {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  transition: transform 0.15s ease;
+}
+.es-btn:hover .es-arrow {
+  transform: translateX(2px);
+}
+.es-btn-primary {
   background: #111111;
   color: #ffffff;
 }
-@media (min-width: 768px) {
-  .sc {
-    padding: 3.5rem 0 4rem;
-  }
-  .sc-wrap {
-    padding: 0 2.5rem;
-  }
-  .sc-title {
-    font-size: 2rem;
-  }
-  .sc-h {
-    font-size: 2.75rem;
+.es-btn-primary:hover {
+  background: #2e2e2e;
+}
+.es-btn-primary:active {
+  background: #000000;
+}
+.es-btn-secondary {
+  background: #ececea;
+  color: #111111;
+}
+.es-btn-secondary:hover {
+  background: #e0e0dd;
+}
+.es-btn-secondary:active {
+  background: #d4d4d1;
+}
+.es-btn:focus-visible {
+  outline: 2px solid #111111;
+  outline-offset: 2px;
+}
+/* only when a button cannot fit beside the other on a narrow phone does it take the full width */
+@media (max-width: 419.98px) {
+  .es-btn {
+    flex: 1 1 100%;
   }
 }
+
+@media (min-width: 640px) {
+  .es-inner {
+    padding: 4rem 1.5rem 1.75rem;
+  }
+  .es-hero {
+    font-size: 2.25rem;
+  }
+  .es-heroes {
+    max-width: 38rem;
+  }
+  .es-tabs {
+    margin-top: 15rem; /* clear space for the photograph's subject above the tabs */
+  }
+  .es-tablabel {
+    font-size: 0.875rem;
+  }
+  .es-frame {
+    padding: 0.75rem;
+    border-radius: 1.75rem;
+  }
+  .es-card {
+    padding: 2rem 2rem;
+    border-radius: 1.25rem;
+  }
+}
+
+/* Desktop: eight tabs in one row, two balanced card columns, every card in one cell so the height never changes. */
 @media (min-width: 1024px) {
-  .sc-body {
-    grid-template-columns: 7rem minmax(0, 0.95fr) minmax(0, 1.25fr);
-    grid-template-areas: "rail copy stage";
-    column-gap: 2.5rem;
-    align-items: center;
-    margin-top: 2.5rem;
+  .es-inner {
+    padding: 4.5rem 2.5rem 2.5rem;
   }
-  .sc-rail {
-    flex-direction: column;
+  .es-hero {
+    font-size: 2.875rem;
+  }
+  .es-heroes {
+    max-width: 40rem;
+  }
+  .es-tabs {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
     gap: 0.5rem;
-    overflow: visible;
-    padding: 0;
+    margin-top: 8.5rem;
   }
-  .sc-thumb {
-    flex-direction: row;
-    gap: 1.25rem;
-    width: 100%;
+  .es-tablabel {
+    font-size: 0.9375rem;
   }
-  .sc-thumbimg {
-    width: 5.5rem;
-    height: 4.5rem;
-    flex: none;
+  .es-frame {
+    margin-top: 1.75rem;
+    padding: 0.875rem;
+    border-radius: 2rem;
   }
-  .sc-no {
+  .es-card {
+    padding: 2.5rem 2.75rem;
+    border-radius: 1.375rem;
+  }
+  .es-panel,
+  .es-panel.is-on {
+    display: grid;
+    grid-area: 1 / 1;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    column-gap: 4rem;
+  }
+  .es-panel:not(.is-on) {
+    visibility: hidden;
+  }
+  .es-heading {
+    font-size: 1.75rem;
+  }
+  .es-body,
+  .es-care,
+  .es-works {
     font-size: 1.0625rem;
   }
+  .es-col-side {
+    padding-top: 2rem;
+  }
 }
+
 @media (prefers-reduced-motion: reduce) {
-  .sc-pic-on,
-  .sc-in {
-    animation: none;
+  .es-tab,
+  .es-btn,
+  .es-arrow {
+    transition: none;
+  }
+  .es-btn:hover .es-arrow {
+    transform: none;
   }
 }
 
@@ -1464,34 +1617,49 @@ html[data-restoring] #shop-story {
   mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
 }
 
-/* Header glass (components/liquid-glass.tsx). Scoped to .lg-glass; nothing else uses it. Liquid glass is mostly transparent: the page behind
-   stays readable and is bent at the rim (set inline by the component where the browser supports it). Depth comes from soft inner glow and a
-   soft lift, and from specular light that gathers on two opposite edges only (::after), so there is no outline. */
+/* Header glass (components/liquid-glass.tsx). Scoped to .lg-glass; nothing else uses it. Liquid glass is clear: the page behind stays
+   visible and is bent at the rim (set inline by the component where the browser supports it). It is defined by crisp edge light and a
+   narrow shaded band inside the rim (the computed map in ::before), plus a tight shadow, never by white haze. */
 .lg-glass {
-  --lg-tint: rgba(255, 255, 255, 0.1);
-  --lg-hi: rgba(255, 255, 255, 0.85);
-  --lg-hi2: rgba(255, 255, 255, 0.5);
-  --lg-lo: rgba(0, 0, 0, 0.14);
-  --lg-spec: rgba(255, 255, 255, 1);
+  --lg-tint: rgba(255, 255, 255, 0.04);
+  --lg-sheen: rgba(255, 255, 255, 0.1);
+  --lg-spec: rgba(255, 255, 255, 1); /* fallback rim (::after) when the computed map is missing */
+  --lg-spec-o: 1;
   position: relative;
-  background-color: var(--lg-tint);
-  -webkit-backdrop-filter: blur(2px) saturate(1.6) brightness(1.08);
-  backdrop-filter: blur(2px) saturate(1.6) brightness(1.08);
-  box-shadow:
-    inset 5px 5px 10px -5px var(--lg-hi),
-    inset -5px -5px 10px -5px var(--lg-hi2),
-    inset 0 -10px 14px -10px var(--lg-lo),
-    0 12px 28px -14px rgba(0, 0, 0, 0.3);
+  isolation: isolate;
+  /* almost no tint; a faint sheen at the very top only */
+  background:
+    linear-gradient(180deg, var(--lg-sheen) 0%, transparent 35%),
+    var(--lg-tint);
+  /* Without lensing (non-Chromium) a little more frost stands in for it; Chromium's inline filter replaces this. */
+  -webkit-backdrop-filter: blur(5px) saturate(1.7) brightness(1.02);
+  backdrop-filter: blur(5px) saturate(1.7) brightness(1.02);
+  box-shadow: none; /* no drop shadow: the glass is defined only by its edge light and lensing */
   transition:
     background-color 0.3s,
     box-shadow 0.3s;
 }
 .lg-glass[data-tone="dark"] {
-  --lg-tint: rgba(20, 18, 24, 0.3);
-  --lg-hi: rgba(255, 255, 255, 0.35);
-  --lg-hi2: rgba(255, 255, 255, 0.2);
-  --lg-lo: rgba(0, 0, 0, 0.45);
+  --lg-tint: rgba(22, 20, 28, 0.22);
+  --lg-sheen: rgba(255, 255, 255, 0.07);
   --lg-spec: rgba(255, 255, 255, 0.85);
+  --lg-spec-o: 0.85;
+}
+/* Specular light computed from the element's real shape (liquid-glass.tsx sets --lg-spec-map). It sits under the content
+   (z-index -1 inside the glass's own stacking context), so labels are never washed out. */
+.lg-glass[data-spec]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--lg-spec-map) center / 100% 100% no-repeat;
+  opacity: var(--lg-spec-o);
+}
+/* With the computed specular map in place the simple gradient rim below is not needed. */
+.lg-glass[data-spec]::after {
+  display: none;
 }
 /* Specular light: a thin highlight that is strong at the top-left and bottom-right and falls away to nothing along the sides between. */
 .lg-glass::after {
@@ -1523,3 +1691,904 @@ body:has(header[data-float]) .vs[data-live] .vs-skip {
 
 
 
+/* Home: "Solutions built around your business needs" grid and solution dialog (components/home/solution-cards.tsx).
+   All rules are scoped to .sx-*. */
+.sx-section {
+  --sx-forest: #2f5b35;
+  --sx-sage: #e8efe3;
+  --sx-line: #e7e7e3;
+  padding: 4rem 0 4.5rem;
+  background: #f5f5f2;
+}
+.sx-heading {
+  font-size: 2rem;
+  line-height: 1.15;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  color: #111111;
+}
+.sx-intro {
+  margin-top: 0.5rem;
+  font-size: 1rem;
+  color: #555555;
+}
+.sx-grid {
+  display: grid;
+  gap: 0.875rem;
+  margin-top: 2rem;
+}
+
+/* ---- cards ---- */
+.sx-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--sx-line);
+  border-radius: 1.75rem;
+  background: #ffffff;
+  cursor: pointer;
+  transition: border-color 0.2s ease;
+}
+.sx-card:hover {
+  border-color: #cfd6cb;
+}
+.sx-text {
+  position: relative;
+  z-index: 1;
+  padding: 1.75rem 1.75rem 0;
+}
+.sx-title {
+  font-size: 1.875rem;
+  line-height: 1.12;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  color: #111111;
+}
+.sx-summary {
+  max-width: 21rem;
+  margin-top: 0.625rem;
+  font-size: 1.0625rem;
+  line-height: 1.45;
+  color: #555555;
+}
+.sx-foot {
+  position: relative;
+  z-index: 1;
+  padding: 0 1.75rem 1.75rem;
+}
+
+/* the one button style, used on every card */
+.sx-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2.75rem;
+  margin-top: 1.125rem;
+  padding: 0 1.25rem;
+  border: 1px solid #d9d9d4;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #111111;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(17, 17, 17, 0.06);
+  transition:
+    border-color 0.2s ease,
+    transform 0.2s ease;
+}
+.sx-foot .sx-btn {
+  margin-top: 0;
+}
+.sx-arrow {
+  flex: none;
+  transition: transform 0.2s ease;
+}
+.sx-card:hover .sx-btn {
+  border-color: #b9c3b4;
+}
+.sx-card:hover .sx-arrow,
+.sx-btn:focus-visible .sx-arrow {
+  transform: translate(2px, -2px);
+}
+
+/* photographs */
+.sx-pic {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: #e6e9e2;
+}
+.sx-pic img {
+  object-fit: cover;
+  transition: transform 0.5s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+/* Brand launches: a large photograph filling the lower card, inset by a thin margin */
+.sx-launch-photo {
+  flex: 1;
+  min-height: 13rem;
+  margin: 1.5rem 0.375rem 0.375rem;
+  border-radius: 1.375rem;
+}
+.sx-launch:hover .sx-launch-photo img {
+  transform: scale(1.035);
+}
+
+/* Market expansion: circular photographs joined by fine curved lines */
+.sx-orbit {
+  position: relative;
+  display: block;
+  flex: 1;
+  min-height: 13.5rem;
+  margin: 0.5rem 0 0.75rem;
+}
+.sx-orbit-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.sx-orbit-lines path {
+  fill: none;
+  stroke: #d8ddd4;
+  stroke-width: 1.2;
+  vector-effect: non-scaling-stroke;
+}
+.sx-dot {
+  position: absolute;
+  border-radius: 999px;
+  border: 3px solid #ffffff;
+  box-shadow:
+    0 0 0 1px #e2e6de,
+    0 6px 16px -8px rgba(17, 17, 17, 0.35);
+  transform: translate(-50%, -50%);
+}
+.sx-dot-hub {
+  left: 50%;
+  top: 30%;
+  width: 7.25rem;
+  height: 7.25rem;
+}
+.sx-dot-l,
+.sx-dot-m,
+.sx-dot-r {
+  width: 5.5rem;
+  height: 5.5rem;
+}
+.sx-dot-l {
+  left: 17%;
+  top: 72%;
+}
+.sx-dot-m {
+  left: 50%;
+  top: 82%;
+}
+.sx-dot-r {
+  left: 83%;
+  top: 72%;
+}
+.sx-expansion:hover .sx-dot img {
+  transform: scale(1.06);
+}
+
+/* Lead generation + Retail footfall: one wide panel on desktop, two cards on mobile */
+.sx-duo {
+  display: grid;
+  gap: 0.875rem;
+  min-width: 0;
+}
+.sx-lead,
+.sx-retail {
+  border: 0;
+}
+.sx-lead {
+  background: linear-gradient(150deg, #f7d46a 0%, #efdf98 38%, #c9d7a8 100%);
+}
+.sx-retail {
+  background: linear-gradient(150deg, #6f9a68 0%, #5a8a59 55%, #3f6e43 100%); /* deep sage: white text stays readable */
+}
+.sx-lead .sx-title,
+.sx-lead .sx-summary {
+  color: #23361f;
+}
+.sx-retail .sx-title,
+.sx-retail .sx-summary {
+  color: #ffffff;
+}
+.sx-retail .sx-summary {
+  color: rgba(255, 255, 255, 0.92);
+}
+.sx-lead .sx-btn,
+.sx-retail .sx-btn {
+  border-color: transparent;
+}
+.sx-lead-art,
+.sx-retail-art {
+  position: relative;
+  display: block;
+  flex: 1;
+  min-height: 14rem;
+  margin: 1.25rem 1.75rem 1.25rem;
+}
+.sx-lead-photo {
+  position: absolute;
+  left: 0;
+  top: 0.75rem;
+  width: 60%;
+  height: calc(100% - 1rem);
+  border: 4px solid #ffffff;
+  border-radius: 1.125rem;
+  transform: rotate(-4deg);
+  box-shadow: 0 14px 28px -16px rgba(35, 54, 31, 0.55);
+  transition: transform 0.3s ease;
+}
+.sx-lead:hover .sx-lead-photo {
+  transform: rotate(-3deg) translateY(-3px);
+}
+.sx-sheet {
+  position: absolute;
+  right: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4375rem;
+  width: 42%;
+  max-width: 12.5rem;
+  padding: 0.875rem 0.875rem 1rem;
+  border-radius: 0.875rem;
+  background: #ffffff;
+  transform: rotate(6deg);
+  box-shadow: 0 10px 24px -14px rgba(35, 54, 31, 0.5);
+  color: #111111;
+}
+.sx-sheet-title {
+  margin-bottom: 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.sx-sheet-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1875rem;
+  font-size: 0.625rem;
+  color: #777777;
+}
+.sx-sheet-field i {
+  height: 0.875rem;
+  border-radius: 0.25rem;
+  background: #eef1ea;
+}
+.sx-sheet-send {
+  align-self: stretch;
+  margin-top: 0.375rem;
+  padding: 0.3125rem;
+  border-radius: 999px;
+  background: #5f9562;
+  color: #ffffff;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  text-align: center;
+}
+.sx-retail-photo {
+  position: absolute;
+  inset: 0.5rem 4% 0.25rem 2%;
+  border: 4px solid rgba(255, 255, 255, 0.92);
+  border-radius: 1.125rem;
+  transform: rotate(-2.5deg);
+  box-shadow: 0 14px 28px -16px rgba(20, 40, 22, 0.6);
+  transition: transform 0.3s ease;
+}
+.sx-retail:hover .sx-retail-photo {
+  transform: rotate(-1.5deg) translateY(-3px);
+}
+
+/* Brand awareness: layered sage waves with three photographs set into them */
+.sx-awareness {
+  background: #fbfbf9;
+}
+.sx-aware-art {
+  position: relative;
+  display: block;
+  flex: 1;
+  min-height: 26rem;
+  margin-top: 1rem;
+}
+.sx-waves {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.sx-contour {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.45);
+  stroke-width: 0.8;
+}
+.sx-tile {
+  position: absolute;
+  width: 56%;
+  aspect-ratio: 4 / 3;
+  border: 4px solid #ffffff;
+  border-radius: 1rem;
+  box-shadow: 0 14px 26px -16px rgba(20, 50, 25, 0.6);
+  transition: transform 0.3s ease;
+}
+.sx-tile-1 {
+  right: 6%;
+  top: 8%;
+  transform: rotate(2deg);
+}
+.sx-tile-2 {
+  left: 6%;
+  top: 38%;
+  width: 50%;
+  transform: rotate(-3deg);
+}
+.sx-tile-3 {
+  right: 6%;
+  bottom: 6%;
+  transform: rotate(2.5deg);
+}
+.sx-awareness:hover .sx-tile-1 {
+  transform: rotate(2deg) translateY(-3px);
+}
+.sx-awareness:hover .sx-tile-3 {
+  transform: rotate(2.5deg) translateY(-3px);
+}
+
+/* ---- tablet: two columns; the lower panel and the tall card take full rows ---- */
+@media (min-width: 768px) {
+  .sx-heading {
+    font-size: 2.5rem;
+  }
+  .sx-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "a b"
+      "c c"
+      "e e";
+  }
+  .sx-launch {
+    grid-area: a;
+  }
+  .sx-expansion {
+    grid-area: b;
+  }
+  .sx-duo {
+    grid-area: c;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sx-awareness {
+    grid-area: e;
+  }
+  .sx-awareness .sx-aware-art {
+    min-height: 24rem;
+  }
+  .sx-awareness .sx-tile {
+    width: 30%;
+  }
+  .sx-awareness .sx-tile-1 {
+    right: auto;
+    left: 4%;
+    top: 22%;
+  }
+  .sx-awareness .sx-tile-2 {
+    left: 35%;
+    top: 34%;
+    width: 30%;
+  }
+  .sx-awareness .sx-tile-3 {
+    right: 4%;
+    bottom: auto;
+    top: 22%;
+  }
+}
+
+/* ---- desktop: the approved bento ---- */
+@media (min-width: 1024px) {
+  .sx-heading {
+    font-size: 2.75rem;
+  }
+  .sx-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.96fr);
+    grid-template-rows: minmax(28rem, auto) minmax(25rem, auto);
+    grid-template-areas:
+      "a b e"
+      "c c e";
+  }
+  /* one continuous yellow-to-sage panel holding the two solutions, split by a fine rule */
+  .sx-duo {
+    position: relative;
+    gap: 0;
+    overflow: hidden;
+    border-radius: 1.75rem;
+    /* yellow fades into sage on the left half; the right half is already a deep sage so white text stays readable */
+    background: linear-gradient(100deg, #f6cf5a 0%, #ecdb92 20%, #bfd3a0 40%, #6f9a68 50%, #5a8a59 72%, #3f6e43 100%);
+  }
+  .sx-duo::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 2rem;
+    bottom: 2rem;
+    width: 1px;
+    background: rgba(255, 255, 255, 0.45);
+  }
+  .sx-lead,
+  .sx-retail {
+    border-radius: 0;
+    background: transparent;
+  }
+  .sx-awareness .sx-text {
+    padding-top: 3.5rem;
+  }
+  .sx-awareness .sx-title {
+    font-size: 2.375rem;
+  }
+  .sx-awareness .sx-aware-art {
+    min-height: 0;
+  }
+  .sx-awareness .sx-tile {
+    width: 56%;
+  }
+  .sx-awareness .sx-tile-1 {
+    left: auto;
+    right: 6%;
+    top: 8%;
+  }
+  .sx-awareness .sx-tile-2 {
+    left: 6%;
+    top: 37%;
+    width: 50%;
+  }
+  .sx-awareness .sx-tile-3 {
+    right: 6%;
+    top: auto;
+    bottom: 6%;
+  }
+}
+
+/* ---- solution dialog (native <dialog>: top layer, inert page, Escape closes) ---- */
+.sx-dialog {
+  width: min(1080px, calc(100% - 1.5rem));
+  max-width: none;
+  max-height: calc(100dvh - 1.5rem);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 1.75rem;
+  background: #ffffff;
+  color: #333333;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.sx-dialog::backdrop {
+  background: rgba(30, 32, 30, 0.55);
+}
+.sx-dialog[open] {
+  animation: sx-pop 0.26s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+.sx-dialog[open]::backdrop {
+  animation: sx-fade 0.26s ease both;
+}
+@keyframes sx-pop {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+}
+@keyframes sx-fade {
+  from {
+    opacity: 0;
+  }
+}
+.sx-dpanel {
+  position: relative;
+  display: flex;
+  max-height: calc(100dvh - 1.5rem);
+}
+.sx-dscroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 1.75rem 1.25rem 1.75rem;
+}
+.sx-close {
+  position: absolute;
+  top: 0.875rem;
+  right: 0.875rem;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid #d5d5d0;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #111111;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.sx-close:hover {
+  background: #f1f3ee;
+}
+.sx-kicker {
+  padding-right: 3rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--sx-forest);
+}
+.sx-dtitle {
+  margin-top: 0.5rem;
+  padding-right: 3rem;
+  font-size: 2.125rem;
+  line-height: 1.1;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  color: #111111;
+}
+.sx-dgrid {
+  display: grid;
+  gap: 1.5rem;
+  margin-top: 1.5rem;
+}
+.sx-dleft {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+}
+.sx-dphoto {
+  aspect-ratio: 6 / 5;
+  border-radius: 1.25rem;
+}
+.sx-credit {
+  margin-top: 0.5rem;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: #6b6b66;
+}
+.sx-credit a,
+.sx-credits a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.sx-credits {
+  margin-top: 1rem;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: #6b6b66;
+}
+.sx-credits summary {
+  display: inline-block;
+  padding: 0.25rem 0;
+  cursor: pointer;
+}
+.sx-credits p {
+  margin-top: 0.25rem;
+}
+.sx-credits ul {
+  margin-top: 0.25rem;
+  display: grid;
+  gap: 0.125rem;
+}
+.sx-outcome {
+  padding: 1.25rem 1.375rem 1.375rem;
+  border-radius: 1.125rem;
+  background: var(--sx-sage);
+}
+.sx-olabel {
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--sx-forest);
+}
+.sx-outcome p {
+  margin-top: 0.5rem;
+  font-size: 1.125rem;
+  line-height: 1.45;
+  color: #111111;
+}
+.sx-dright p {
+  margin-top: 0.375rem;
+  font-size: 1rem;
+  line-height: 1.6;
+  color: #333333;
+}
+.sx-dh {
+  margin-top: 1.5rem;
+  font-size: 1.25rem;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #111111;
+}
+.sx-dh:first-child {
+  margin-top: 0;
+}
+.sx-tags {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem;
+  margin-top: 0.75rem;
+}
+.sx-tags li {
+  padding: 0.625rem 0.875rem;
+  border: 1px solid #d9d9d4;
+  border-radius: 0.875rem;
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  color: #111111;
+}
+.sx-rule {
+  margin: 1.5rem 0;
+  border: 0;
+  border-top: 1px solid #e4e4df;
+}
+.sx-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.25rem;
+  padding: 0 1.75rem;
+  border-radius: 999px;
+  background: var(--sx-forest);
+  color: #ffffff;
+  font-size: 1.0625rem;
+  font-weight: 500;
+  transition: background-color 0.18s ease;
+}
+.sx-cta:hover {
+  background: #244a29;
+}
+.sx-cta .sx-arrow {
+  width: 16px;
+  height: 16px;
+}
+/* Narrow screens: a single column in reading order (photo, challenge, approach, services, outcome, enquiry). */
+@media (max-width: 899.98px) {
+  .sx-dgrid {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .sx-dleft,
+  .sx-dright {
+    display: contents;
+  }
+  .sx-dfigure {
+    order: 0;
+    margin-bottom: 1.5rem; /* photo and its credit first */
+  }
+  .sx-dright > * {
+    order: 1;
+  }
+  .sx-outcome {
+    order: 2;
+    margin-top: 1.5rem;
+  }
+  .sx-dright > .sx-rule,
+  .sx-dright > .sx-cta {
+    order: 3;
+  }
+  .sx-cta {
+    align-self: flex-start;
+  }
+}
+@media (min-width: 900px) {
+  .sx-dialog,
+  .sx-dpanel {
+    max-height: calc(100dvh - 3rem);
+  }
+  .sx-dscroll {
+    padding: 2.5rem 2.75rem 2.75rem;
+  }
+  .sx-close {
+    top: 1.5rem;
+    right: 1.5rem;
+  }
+  .sx-dtitle {
+    font-size: 3rem;
+  }
+  .sx-dgrid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 2.5rem;
+    margin-top: 2rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sx-card,
+  .sx-btn,
+  .sx-arrow,
+  .sx-pic img,
+  .sx-lead-photo,
+  .sx-retail-photo,
+  .sx-tile,
+  .sx-cta,
+  .sx-close {
+    transition: none;
+  }
+  .sx-card:hover .sx-pic img,
+  .sx-card:hover .sx-arrow,
+  .sx-lead:hover .sx-lead-photo,
+  .sx-retail:hover .sx-retail-photo,
+  .sx-awareness:hover .sx-tile-1,
+  .sx-awareness:hover .sx-tile-3 {
+    transform: none;
+  }
+  .sx-lead:hover .sx-lead-photo {
+    transform: rotate(-4deg);
+  }
+  .sx-retail:hover .sx-retail-photo {
+    transform: rotate(-2.5deg);
+  }
+  .sx-awareness:hover .sx-tile-1 {
+    transform: rotate(2deg);
+  }
+  .sx-awareness:hover .sx-tile-3 {
+    transform: rotate(2.5deg);
+  }
+  .sx-dialog[open],
+  .sx-dialog[open]::backdrop {
+    animation: none;
+  }
+}
+
+/* ---------------------------------------------------------------- Why trust Adinn (components/home/why-trust.tsx)
+   All rules are scoped to .wt-*. Five photographs on one turning cylinder: the component positions each panel (translate3d +
+   rotateY) from its place on the arc, inside one perspective stage; labels turn back to face the viewer. */
+.wt {
+  background: #ffffff;
+  padding: 3.5rem 0;
+  color: #111111;
+}
+.wt-heading {
+  padding: 0 1rem;
+  text-align: center;
+  font-size: 1.75rem;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.wt-gallery {
+  position: relative;
+  margin-top: 2rem;
+}
+.wt-stage {
+  position: relative;
+  /* panel + gap + label (two lines) + room for the nearer edges of turned panels */
+  height: calc(var(--h) * 1.08 + 5.25rem);
+  overflow: hidden; /* the cylinder never widens the page */
+  perspective: var(--persp);
+  perspective-origin: 50% 40%;
+  touch-action: pan-y; /* vertical page scrolling stays native on touch; horizontal gestures reach the gallery */
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  opacity: 0;
+}
+.wt-stage[data-ready] {
+  opacity: 1;
+}
+.wt-stage[data-drag] {
+  cursor: grabbing;
+}
+.wt-stage:focus-visible {
+  outline: 2px solid #111111;
+  outline-offset: -2px;
+}
+.wt-ring {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+.wt-item {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--h) * 0.04);
+  width: var(--w);
+  margin-left: calc(var(--w) / -2);
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.wt-card {
+  position: relative;
+  height: var(--h);
+  overflow: hidden;
+  border-radius: 0.75rem;
+  background: #ecebe8;
+  backface-visibility: hidden;
+}
+.wt-card img {
+  object-fit: cover;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+.wt-label {
+  margin: 0.875rem auto 0;
+  max-width: min(11.25rem, calc(var(--w) * 0.78)); /* narrower than the panel spacing, so the labels of turned neighbours never touch */
+  text-align: center;
+  font-size: 1rem;
+  line-height: 1.35;
+  font-weight: 500;
+  text-wrap: balance;
+  backface-visibility: hidden;
+}
+/* the one discreet Pause / Play control */
+.wt-pause {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin: 0.25rem auto 0;
+  min-height: 2.25rem;
+  padding: 0 0.75rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: #555555;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+.wt-pause:hover {
+  color: #111111;
+  background: #f1f1ef;
+}
+.wt-foot {
+  margin-top: 1.5rem;
+  padding: 0 1rem;
+  text-align: center;
+}
+.wt-btn {
+  padding: 0 1.375rem;
+  min-height: 3rem;
+}
+.wt-btn svg {
+  flex: none;
+  transition: transform 0.15s ease;
+}
+.wt-btn:hover svg {
+  transform: translateX(2px);
+}
+.wt-btn:active {
+  background: #000000;
+  border-color: #000000;
+}
+.wt-note {
+  margin-top: 0.75rem;
+  font-size: 0.8125rem;
+  color: #555555;
+}
+@media (min-width: 768px) {
+  .wt {
+    padding: 4rem 0;
+  }
+  .wt-heading {
+    font-size: 2.25rem;
+  }
+  .wt-gallery {
+    margin-top: 2.5rem;
+  }
+  .wt-label {
+    font-size: 1.0625rem;
+  }
+}
+@media (min-width: 1024px) {
+  .wt-heading {
+    font-size: 2.5rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wt-btn svg,
+  .wt-pause {
+    transition: none;
+  }
+}
