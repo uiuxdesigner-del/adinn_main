@@ -1717,6 +1717,29 @@ body:has(header[data-float]) .vs[data-live] .vs-skip {
   gap: 0.875rem;
   margin-top: 2rem;
 }
+/* cards change places while they are dragged: keep the browser from scrolling the page to follow them */
+.sx-grid {
+  overflow-anchor: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.sx-grid img {
+  -webkit-user-drag: none;
+  user-drag: none;
+}
+/* reading order of the cards (the visitor can rearrange them by dragging; see solution-cards.tsx) */
+.sx-grid > * {
+  order: var(--o, 0);
+}
+/* rearranging: the card being dragged lifts above the others; the card it would swap with is outlined */
+.sx-grid > .sx-drag {
+  position: fixed;
+  z-index: 30;
+  margin: 0;
+  box-sizing: border-box;
+  cursor: grabbing;
+  box-shadow: 0 22px 46px -16px rgba(17, 17, 17, 0.4);
+}
 
 /* ---- cards ---- */
 .sx-card {
@@ -2047,23 +2070,13 @@ body:has(header[data-float]) .vs[data-live] .vs-skip {
   }
   .sx-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas:
-      "a b"
-      "c c"
-      "e e";
-  }
-  .sx-launch {
-    grid-area: a;
-  }
-  .sx-expansion {
-    grid-area: b;
   }
   .sx-duo {
-    grid-area: c;
+    grid-column: 1 / -1;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .sx-awareness {
-    grid-area: e;
+    grid-column: 1 / -1;
   }
   .sx-awareness .sx-aware-art {
     min-height: 24rem;
@@ -2096,9 +2109,22 @@ body:has(header[data-float]) .vs[data-live] .vs-skip {
   .sx-grid {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.96fr);
     grid-template-rows: minmax(28rem, auto) minmax(25rem, auto);
-    grid-template-areas:
-      "a b e"
-      "c c e";
+    grid-template-areas: var(--areas, "launch expansion awareness" "duo duo awareness");
+  }
+  .sx-grid > * {
+    order: 0;
+  }
+  .sx-launch {
+    grid-area: launch;
+  }
+  .sx-expansion {
+    grid-area: expansion;
+  }
+  .sx-duo {
+    grid-area: duo;
+  }
+  .sx-awareness {
+    grid-area: awareness;
   }
   /* one continuous yellow-to-sage panel holding the two solutions, split by a fine rule */
   .sx-duo {

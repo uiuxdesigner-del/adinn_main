@@ -1,16 +1,74 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { MouseEvent, ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { CSSProperties, MouseEvent, ReactNode } from "react";
 import { CtaLink } from "@/components/cta-link";
+import { gsap, MOTION_OK, ScrollTrigger, useGSAP } from "@/lib/gsap";
 import { enquiryHref } from "@/lib/navigation";
 import { lockScroll } from "@/lib/scroll-lock";
-import { gsap, MOTION_OK, useGSAP } from "@/lib/gsap";
 import type { Solution } from "@/lib/solutions";
 import { verticals } from "@/lib/verticals";
 
 const serviceName = (id: string) => verticals.find((v) => v.id === id)?.name ?? id;
+
+
+/* ---- rearranging (the visitor can drag the cards round like a puzzle, inside this section only) ----
+   Desktop is a 3 x 2 board holding four pieces: two small cards, the wide Lead generation + Retail footfall panel and the tall
+   Brand awareness card. Only these eight arrangements tile the board without gaps, so a drop always lands on one of them. */
+type Piece = "launch" | "expansion" | "duo" | "awareness";
+type Lay = { layout: 1 | 2 | 3 | 4; smalls: [Piece, Piece] };
+const PIECES: Piece[] = ["launch", "expansion", "duo", "awareness"];
+const BOARD: Record<number, string[]> = {
+  1: ["s1 s2 t", "w w t"],
+  2: ["w w t", "s1 s2 t"],
+  3: ["t s1 s2", "t w w"],
+  4: ["t w w", "t s1 s2"],
+};
+const READING: Record<number, string[]> = { 1: ["s1", "s2", "w", "t"], 2: ["w", "s1", "s2", "t"], 3: ["t", "s1", "s2", "w"], 4: ["t", "w", "s1", "s2"] };
+const START: Lay = { layout: 1, smalls: ["launch", "expansion"] };
+const ALL_LAYS: Lay[] = ([1, 2, 3, 4] as const).flatMap((layout) => [
+  { layout, smalls: ["launch", "expansion"] as [Piece, Piece] },
+  { layout, smalls: ["expansion", "launch"] as [Piece, Piece] },
+]);
+const pieceAt = (lay: Lay, role: string): Piece => (role === "s1" ? lay.smalls[0] : role === "s2" ? lay.smalls[1] : role === "w" ? "duo" : "awareness");
+const areasOf = (lay: Lay) => BOARD[lay.layout].map((r) => `"${r.split(" ").map((x) => pieceAt(lay, x)).join(" ")}"`).join(" ");
+const orderOf = (lay: Lay) => READING[lay.layout].map((r) => pieceAt(lay, r));
+const cellsOf = (lay: Lay, piece: Piece) => {
+  const out = new Set<number>();
+  BOARD[lay.layout].forEach((row, ri) => row.split(" ").forEach((role, ci) => pieceAt(lay, role) === piece && out.add(ri * 3 + ci)));
+  return out;
+};
+const sameLay = (a: Lay, b: Lay) => a.layout === b.layout && a.smalls[0] === b.smalls[0];
+const isSmall = (p: Piece) => p === "launch" || p === "expansion";
+
+/** The arrangement after dropping `drag` onto `over`: two small cards swap; otherwise the arrangement that puts `drag` where
+    `over` was and moves the fewest other pieces. */
+function rearrange(cur: Lay, drag: Piece, over: Piece): Lay {
+  if (drag === over) return cur;
+  if (isSmall(drag) && isSmall(over)) return { layout: cur.layout, smalls: [cur.smalls[1], cur.smalls[0]] };
+  const target = cellsOf(cur, over);
+  let best = cur;
+  let bestScore = -Infinity;
+  for (const c of ALL_LAYS) {
+    if (sameLay(c, cur)) continue;
+    let overlap = 0;
+    cellsOf(c, drag).forEach((x) => target.has(x) && overlap++);
+    if (overlap === 0) continue;
+    let moved = 0;
+    for (const p of PIECES) {
+      const a = cellsOf(cur, p);
+      const b = cellsOf(c, p);
+      if (a.size !== b.size || [...a].some((x) => !b.has(x))) moved++;
+    }
+    const score = overlap * 10 - moved;
+    if (score > bestScore) {
+      bestScore = score;
+      best = c;
+    }
+  }
+  return best;
+}
 
 /**
  * Photography (public/solutions, sources and licences in IMAGE-SOURCES.md). Licensed stock and Wikimedia Commons photographs,
@@ -154,68 +212,276 @@ export function SolutionCards({ solutions }: { solutions: Solution[] }) {
   const unlock = useRef<((restore?: boolean) => void) | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const grid = useRef<HTMLDivElement>(null);
+  const [lay, setLay] = useState<Lay>(START);
+  const layRef = useRef<Lay>(START);
+  useLayoutEffect(() => {
+    layRef.current = lay;
+  });
+  const flip = useRef<Map<string, DOMRect> | null>(null);
+  const entranceOff = useRef<(() => void) | null>(null);
+  const suppressClick = useRef(false);
+  const [note, setNote] = useState("");
 
-  /* Scroll-scrubbed parallax in both directions (scrolling back plays it in reverse). Each card tilts up out of the page like a
-     panel being lifted: it starts leaning back, slid towards its own side of the grid and lower, then settles flat while the
-     text inside lags slightly behind the card and the photograph drifts inside its frame. The heading slides in from the left
-     and the intro from the right. Nothing fades: every piece stays opaque and just moves. */
+  /* Each card flies in from beyond the edge of the screen on its own side (left-hand cards from the left, right-hand cards from the
+     right, middle cards alternate) and settles in place. It plays when the card scrolls into view and is put back off-screen when
+     it scrolls out again, so it plays again every time the visitor returns to the section. Cards stay fully opaque. */
   useGSAP(
     () => {
       const g = grid.current;
-      const section = g?.closest<HTMLElement>(".sx-section");
-      if (!g || !section) return;
+      if (!g) return;
       const mm = gsap.matchMedia();
       mm.add(MOTION_OK, () => {
-        const small = window.matchMedia("(max-width: 767.98px)").matches;
-        const k = small ? 0.5 : 1; // gentler travel on phones
-        const scrub = { scrub: 0.8 };
-
-        section.querySelectorAll(".sx-heading, .sx-intro").forEach((el, i) => {
-          const dir = i === 0 ? -1 : 1;
-          gsap.fromTo(
-            el,
-            { x: dir * 90 * k, y: 40 * k },
-            { x: 0, y: 0, ease: "power2.out", scrollTrigger: { trigger: section, start: "top 92%", end: "top 48%", ...scrub } },
-          );
-          // leaving: lifts away and drifts back the other way while the section scrolls off the top
-          gsap.fromTo(
-            el,
-            { yPercent: 0, xPercent: 0 },
-            { yPercent: -(60 + i * 40), xPercent: -dir * 6, ease: "none", scrollTrigger: { trigger: el, start: "top 22%", end: "top -60%", ...scrub } },
-          );
-        });
-
+        const cards = gsap.utils.toArray<HTMLElement>(".sx-grid > .sx-card, .sx-grid > .sx-duo", g);
         const gc = g.getBoundingClientRect();
-        gsap.utils.toArray<HTMLElement>(".sx-grid > .sx-card, .sx-duo > .sx-card", g).forEach((el) => {
+        // measure everything first, before any card is moved
+        const plan = cards.map((el, i) => {
           const r = el.getBoundingClientRect();
-          const off = (r.left + r.width / 2 - (gc.left + gc.width / 2)) / gc.width; // -0.5 .. 0.5: which side of the grid
-          const dir = Math.abs(off) < 0.12 ? 0 : Math.sign(off);
-          gsap.fromTo(
-            el,
-            { y: 150 * k, x: dir * 70 * k, rotationX: 16, rotationY: dir * -7, scale: 0.95, transformPerspective: 1100, transformOrigin: "50% 100%" },
-            { y: 0, x: 0, rotationX: 0, rotationY: 0, scale: 1, ease: "power2.out", scrollTrigger: { trigger: el, start: "top 106%", end: "top 58%", ...scrub } },
-          );
-          // the text rides a little slower than the card, which gives the card depth
-          const text = el.querySelector<HTMLElement>(".sx-text");
-          if (text) {
-            gsap.fromTo(text, { y: 36 * k }, { y: 0, ease: "none", scrollTrigger: { trigger: el, start: "top 106%", end: "top 40%", ...scrub } });
-          }
-          // photographs drift inside their frame (object-position), so card clipping and the hover zoom are untouched
-          el.querySelectorAll<HTMLImageElement>(".sx-pic img").forEach((img, j) => {
-            const x = img.style.objectPosition.split(" ")[0] || "50%";
-            const y0 = parseFloat(img.style.objectPosition.split(" ")[1] ?? "50") || 50;
-            const d = 16 * (j % 2 ? -1 : 1);
-            gsap.fromTo(
-              img,
-              { objectPosition: `${x} ${y0 - d}%` },
-              { objectPosition: `${x} ${y0 + d}%`, ease: "none", scrollTrigger: { trigger: el, start: "top bottom", end: "bottom top", scrub: true } },
-            );
-          });
+          const off = (r.left + r.width / 2 - (gc.left + gc.width / 2)) / gc.width;
+          const duo = el.classList.contains("sx-duo");
+          const dir = duo ? -1 : Math.abs(off) < 0.12 ? (i % 2 ? 1 : -1) : Math.sign(off);
+          const dist = (dir > 0 ? window.innerWidth - r.left : r.right) + 60;
+          return { el, from: dir * dist, duo };
         });
+        const kills: (() => void)[] = [];
+        plan.forEach(({ el, from, duo }) => {
+          const tween = gsap.fromTo(
+            el,
+            { x: from },
+            { x: 0, duration: 1.25, ease: "power3.out", paused: true, onComplete: () => gsap.set(el, { clearProps: "transform" }) },
+          );
+          // the wide Lead generation + Retail footfall panel arrives as one piece from the left; once it is nearly in place its two
+          // halves also slide in from the left inside it (the panel clips them)
+          const inner = duo
+            ? gsap.utils.toArray<HTMLElement>(":scope > .sx-card", el).map((c) =>
+                gsap.fromTo(
+                  c,
+                  { xPercent: -105 },
+                  { xPercent: 0, duration: 1.1, delay: 0.5, ease: "power3.out", paused: true, onComplete: () => gsap.set(c, { clearProps: "transform" }) },
+                ),
+              )
+            : [];
+          // while the page is being put back where it was after a refresh, show the card in place instead of animating it, so the
+          // reload is not slowed by a long motion running at the same time
+          const play = () => {
+            const restoring = document.documentElement.hasAttribute("data-restoring");
+            [tween, ...inner].forEach((t) => (restoring ? t.progress(1) : t.restart()));
+          };
+          const st = ScrollTrigger.create({
+            trigger: el,
+            start: "top 92%",
+            end: "bottom 4%",
+            onEnter: play,
+            onEnterBack: play,
+            onLeave: () => [tween, ...inner].forEach((t) => t.pause(0)),
+            onLeaveBack: () => [tween, ...inner].forEach((t) => t.pause(0)),
+          });
+          kills.push(() => {
+            st.kill();
+            tween.kill();
+            inner.forEach((t) => t.kill());
+          });
+          // already on screen when this runs (a refresh with the section in view): no entrance
+          if (st.isActive) [tween, ...inner].forEach((t) => t.progress(1));
+        });
+        // once the visitor starts rearranging, the entrance motion is switched off and every card stays where it is
+        entranceOff.current = () => {
+          kills.forEach((k) => k());
+          cards.forEach((c) => {
+            gsap.set(c, { clearProps: "transform" });
+            c.querySelectorAll<HTMLElement>(":scope > .sx-card").forEach((i) => gsap.set(i, { clearProps: "transform" }));
+          });
+          entranceOff.current = null;
+        };
       });
     },
     { scope: grid },
   );
+
+
+  // after a rearrangement: slide every card that moved from where it was to where it now is
+  useLayoutEffect(() => {
+    const before = flip.current;
+    flip.current = null;
+    const g = grid.current;
+    if (!before || !g) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    g.querySelectorAll<HTMLElement>(":scope > [data-piece]").forEach((el) => {
+      const b = before.get(el.dataset.piece ?? "");
+      if (!b || reduced || el.classList.contains("sx-drag")) return;
+      const a = el.getBoundingClientRect();
+      const dx = b.left - a.left;
+      const dy = b.top - a.top;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+      gsap.fromTo(el, { x: dx, y: dy }, { x: 0, y: 0, duration: 0.8, ease: "power2.inOut", clearProps: "transform", overwrite: true });
+    });
+    const t = gsap.delayedCall(0.9, () => ScrollTrigger.refresh());
+    return () => {
+      t.kill();
+    };
+  }, [lay]);
+
+  // Drag a card across the grid: the other cards make room live, while you are still holding it, so you see where it would land
+  // before letting go. The dragged card floats under the pointer (fixed, at its own size, kept inside the grid); the slot it would
+  // take is left empty. Mouse and pen drag at once, touch after a short press so ordinary scrolling still works. Alt + arrow keys
+  // on a card's button move it with the keyboard.
+  useEffect(() => {
+    const g = grid.current;
+    if (!g) return;
+    const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const pieceEl = (t: EventTarget | null) => (t as HTMLElement | null)?.closest?.<HTMLElement>(".sx-grid > [data-piece]") ?? null;
+    const snapshot = () => {
+      const m = new Map<string, DOMRect>();
+      g.querySelectorAll<HTMLElement>(":scope > [data-piece]").forEach((el) => m.set(el.dataset.piece ?? "", el.getBoundingClientRect()));
+      return m;
+    };
+    const px = (n: number) => `${n.toFixed(1)}px`;
+    const place = (el: HTMLElement, r: { left: number; top: number; width: number; height: number }) => {
+      el.style.left = px(r.left);
+      el.style.top = px(r.top);
+      el.style.width = px(r.width);
+      el.style.height = px(r.height);
+    };
+    const unplace = (el: HTMLElement) => {
+      el.classList.remove("sx-drag");
+      el.style.left = el.style.top = el.style.width = el.style.height = "";
+    };
+
+    type Drag = { el: HTMLElement; piece: Piece; id: number; x0: number; y0: number; gx: number; gy: number; w: number; h: number; touch: boolean; active: boolean; timer: number; swappedAt: number };
+    let d: Drag | null = null;
+
+    const activate = () => {
+      if (!d || d.active) return;
+      d.active = true;
+      entranceOff.current?.();
+      const r = d.el.getBoundingClientRect();
+      d.gx = d.x0 - r.left;
+      d.gy = d.y0 - r.top;
+      d.w = r.width;
+      d.h = r.height;
+      g.style.minHeight = px(g.getBoundingClientRect().height); // keep the section from shrinking while a card is out of its slot
+      d.el.classList.add("sx-drag");
+      place(d.el, r);
+      suppressClick.current = true;
+      try {
+        d.el.setPointerCapture(d.id);
+      } catch {}
+    };
+    const down = (e: PointerEvent) => {
+      if (d || (e.pointerType === "mouse" && e.button !== 0)) return;
+      const el = pieceEl(e.target);
+      if (!el || (e.target as HTMLElement).closest("a") || gsap.isTweening(el)) return;
+      const touch = e.pointerType === "touch";
+      d = { el, piece: el.dataset.piece as Piece, id: e.pointerId, x0: e.clientX, y0: e.clientY, gx: 0, gy: 0, w: 0, h: 0, touch, active: false, timer: 0, swappedAt: 0 };
+      if (touch) d.timer = window.setTimeout(activate, 320);
+    };
+    const move = (e: PointerEvent) => {
+      if (!d || e.pointerId !== d.id) return;
+      const dx = e.clientX - d.x0;
+      const dy = e.clientY - d.y0;
+      if (!d.active) {
+        if (d.touch) {
+          if (Math.hypot(dx, dy) > 10) {
+            window.clearTimeout(d.timer);
+            d = null;
+          }
+          return;
+        }
+        if (Math.hypot(dx, dy) > 6) activate();
+        else return;
+      }
+      // follow the pointer exactly, kept inside the grid
+      const gr = g.getBoundingClientRect();
+      const left = Math.min(Math.max(e.clientX - d.gx, gr.left), gr.right - d.w);
+      const top = Math.min(Math.max(e.clientY - d.gy, gr.top), gr.bottom - d.h);
+      d.el.style.left = px(left);
+      d.el.style.top = px(top);
+      // over the middle of another card for a moment: that card (and the rest) move aside right now
+      if (performance.now() - d.swappedAt < 450) return;
+      const over = document.elementsFromPoint(e.clientX, e.clientY).map(pieceEl).find((el) => el && el !== d!.el) ?? null;
+      if (!over) return;
+      const r = over.getBoundingClientRect();
+      const mx = r.width * 0.2;
+      const my = r.height * 0.2;
+      if (e.clientX < r.left + mx || e.clientX > r.right - mx || e.clientY < r.top + my || e.clientY > r.bottom - my) return;
+      const next = rearrange(layRef.current, d.piece, over.dataset.piece as Piece);
+      if (sameLay(next, layRef.current)) return;
+      d.swappedAt = performance.now();
+      flip.current = snapshot();
+      setLay(next);
+      setNote("Cards rearranged.");
+    };
+    const end = (e: PointerEvent) => {
+      if (!d || e.pointerId !== d.id) return;
+      window.clearTimeout(d.timer);
+      const cur = d;
+      d = null;
+      if (!cur.active) return;
+      window.setTimeout(() => (suppressClick.current = false), 0);
+      const el = cur.el;
+      const from = el.getBoundingClientRect();
+      // find the slot it belongs in: put it back in the grid, measure, then float it there and let it settle
+      unplace(el);
+      const slot = el.getBoundingClientRect();
+      const done = () => {
+        unplace(el);
+        g.style.minHeight = "";
+        ScrollTrigger.refresh();
+      };
+      if (reduced()) return done();
+      el.classList.add("sx-drag");
+      place(el, from);
+      gsap.to(el, { left: slot.left, top: slot.top, width: slot.width, height: slot.height, duration: 0.45, ease: "power2.inOut", onComplete: done });
+    };
+    // no browser image-dragging or text selection while cards are being moved (either would cancel the pointer drag)
+    const noNative = (e: Event) => e.preventDefault();
+    const noScroll = (e: TouchEvent) => {
+      if (d?.active) e.preventDefault();
+    };
+    const click = (e: Event) => {
+      if (suppressClick.current) {
+        e.stopPropagation();
+        e.preventDefault();
+      }
+    };
+    const key = (e: KeyboardEvent) => {
+      if (!e.altKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+      const el = pieceEl(e.target);
+      if (!el) return;
+      const order = orderOf(layRef.current);
+      const i = order.indexOf(el.dataset.piece as Piece);
+      const j = i + (e.key === "ArrowRight" ? 1 : -1);
+      if (j < 0 || j >= order.length) return;
+      e.preventDefault();
+      entranceOff.current?.();
+      flip.current = snapshot();
+      setLay(rearrange(layRef.current, order[i], order[j]));
+      setNote("Cards rearranged.");
+    };
+
+    g.addEventListener("pointerdown", down);
+    g.addEventListener("pointermove", move);
+    g.addEventListener("pointerup", end);
+    g.addEventListener("pointercancel", end);
+    g.addEventListener("lostpointercapture", end);
+    g.addEventListener("dragstart", noNative);
+    g.addEventListener("selectstart", noNative);
+    g.addEventListener("touchmove", noScroll, { passive: false });
+    g.addEventListener("click", click, true);
+    g.addEventListener("keydown", key);
+    return () => {
+      g.removeEventListener("pointerdown", down);
+      g.removeEventListener("pointermove", move);
+      g.removeEventListener("pointerup", end);
+      g.removeEventListener("pointercancel", end);
+      g.removeEventListener("lostpointercapture", end);
+      g.removeEventListener("dragstart", noNative);
+      g.removeEventListener("selectstart", noNative);
+      g.removeEventListener("touchmove", noScroll);
+      g.removeEventListener("click", click, true);
+      g.removeEventListener("keydown", key);
+      if (d) window.clearTimeout(d.timer);
+    };
+  }, []);
 
   const byId = Object.fromEntries(solutions.map((s, i) => [s.id, { s, n: i + 1 }]));
   const current = openId ? byId[openId] : null;
@@ -249,7 +515,9 @@ export function SolutionCards({ solutions }: { solutions: Solution[] }) {
   }, []);
   const close = () => dialog.current?.close();
 
-  const card = (id: string, className: string, body: ReactNode, art: ReactNode, buttonLast = false) => {
+  const order = orderOf(lay);
+  const orderStyle = (p: Piece) => ({ "--o": order.indexOf(p) }) as CSSProperties;
+  const card = (id: string, className: string, body: ReactNode, art: ReactNode, buttonLast = false, piece?: Piece) => {
     const x = byId[id];
     if (!x) return null;
     const button = (
@@ -259,7 +527,7 @@ export function SolutionCards({ solutions }: { solutions: Solution[] }) {
       </button>
     );
     return (
-      <div className={`sx-card ${className}`} onClick={openFrom(id)}>
+      <div className={`sx-card ${className}`} onClick={openFrom(id)} data-piece={piece} style={piece ? orderStyle(piece) : undefined}>
         <div className="sx-text">
           <h3 className="sx-title">{x.s.title}</h3>
           <p className="sx-summary">{x.s.summary}</p>
@@ -274,15 +542,17 @@ export function SolutionCards({ solutions }: { solutions: Solution[] }) {
 
   return (
     <>
-      <div className="sx-grid" ref={grid}>
+      <div className="sx-grid" ref={grid} style={{ "--areas": areasOf(lay) } as CSSProperties} aria-describedby="sx-reorder-hint">
         {card(
           "brand-launch",
           "sx-launch",
           null,
           <Pic p={P.launch} sizes="(min-width: 1024px) 32vw, (min-width: 768px) 46vw, 92vw" className="sx-launch-photo" />,
+          false,
+          "launch",
         )}
-        {card("market-expansion", "sx-expansion", null, <ExpansionArt />, true)}
-        <div className="sx-duo">
+        {card("market-expansion", "sx-expansion", null, <ExpansionArt />, true, "expansion")}
+        <div className="sx-duo" data-piece="duo" style={orderStyle("duo")}>
           {card(
             "lead-generation",
             "sx-lead",
@@ -313,9 +583,17 @@ export function SolutionCards({ solutions }: { solutions: Solution[] }) {
             <Pic p={P.wall} sizes="(min-width: 1024px) 15vw, 40vw" className="sx-tile sx-tile-2" />
             <Pic p={P.truck} sizes="(min-width: 1024px) 16vw, 44vw" className="sx-tile sx-tile-3" />
           </span>,
+          false,
+          "awareness",
         )}
       </div>
 
+      <p id="sx-reorder-hint" className="sr-only">
+        Drag a card onto another to swap their places. With the keyboard, press Alt with the left or right arrow on a card button.
+      </p>
+      <p role="status" className="sr-only">
+        {note}
+      </p>
       <details className="sx-credits">
         <summary>Photo credits</summary>
         <p>Illustrative photographs; they do not show Adinn campaigns.</p>

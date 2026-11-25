@@ -51,7 +51,16 @@ const newKey = () =>
  * page, UTM parameters, preselected interest) is read after mount, so server and first client
  * render match.
  */
-export function EnquiryForm({ source = "contact", submitLabel = "Send Enquiry" }: { source?: string; submitLabel?: string }) {
+export function EnquiryForm({
+  source = "contact",
+  submitLabel = "Send Enquiry",
+  variant = "default",
+}: {
+  source?: string;
+  submitLabel?: string;
+  /** "panel" is the compact layout used in the homepage enquiry panel (styles in components/home/enquiry-panel.css). */
+  variant?: "default" | "panel";
+}) {
   const [values, setValues] = useState<Values>(empty);
   const [errors, setErrors] = useState<EnquiryErrors>({});
   const [status, setStatus] = useState<Status>("idle");
@@ -171,7 +180,7 @@ export function EnquiryForm({ source = "contact", submitLabel = "Send Enquiry" }
         ref={resultRef}
         tabIndex={-1}
         role="status"
-        className="rounded-xl border border-ink p-6 outline-none"
+        className={variant === "panel" ? "eq-sent" : "rounded-xl border border-ink p-6 outline-none"}
       >
         <h3 className="text-h3">Thank you. We have received your enquiry.</h3>
         <p className="mt-2 text-ash">
@@ -179,7 +188,7 @@ export function EnquiryForm({ source = "contact", submitLabel = "Send Enquiry" }
         </p>
         <button
           type="button"
-          className="btn btn-secondary mt-5"
+          className={variant === "panel" ? "eq-btn" : "btn btn-secondary mt-5"}
           onClick={() => {
             setValues(empty);
             setErrors({});
@@ -191,6 +200,184 @@ export function EnquiryForm({ source = "contact", submitLabel = "Send Enquiry" }
           Send another enquiry
         </button>
       </div>
+    );
+  }
+
+  if (variant === "panel") {
+    const req = (
+      <>
+        <span aria-hidden="true"> *</span>
+        <span className="sr-only"> (required)</span>
+      </>
+    );
+    const err = (id: string, message?: string) =>
+      message ? (
+        <p id={id} className="eq-error">
+          Error: {message}
+        </p>
+      ) : null;
+    return (
+      <form onSubmit={onSubmit} noValidate aria-busy={status === "sending"} className="eq-form">
+        {status === "failed" && failure && (
+          <div ref={resultRef} tabIndex={-1} role="alert" className="eq-alert">
+            <strong>Your enquiry has not been sent</strong>
+            <p>{failure}</p>
+          </div>
+        )}
+        {errorList.length > 0 && (
+          <div ref={summaryRef} tabIndex={-1} role="alert" className="eq-alert">
+            <strong>Please fix the following</strong>
+            <ul>
+              {errorList.map(({ key: k, message }) => (
+                <li key={k}>
+                  <a
+                    href={`#${fieldIds[k]}`}
+                    onClick={(ev) => {
+                      ev.preventDefault();
+                      document.getElementById(fieldIds[k])?.focus();
+                    }}
+                  >
+                    {message}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        <div className="eq-row">
+          <div>
+            <label htmlFor="enquiry-name" className="eq-label">
+              Name{req}
+            </label>
+            <input
+              id="enquiry-name"
+              name="name"
+              type="text"
+              autoComplete="name"
+              placeholder="Your name"
+              maxLength={LIMITS.name}
+              required
+              aria-required="true"
+              aria-invalid={errors.name ? true : undefined}
+              aria-describedby={describe(errors.name && "enquiry-name-error")}
+              value={values.name}
+              onChange={set("name")}
+              className="eq-field"
+            />
+            {err("enquiry-name-error", errors.name)}
+          </div>
+          <div>
+            <label htmlFor="enquiry-company" className="eq-label">
+              Company (optional)
+            </label>
+            <input
+              id="enquiry-company"
+              name="company"
+              type="text"
+              autoComplete="organization"
+              placeholder="Company name"
+              maxLength={LIMITS.company}
+              value={values.company}
+              onChange={set("company")}
+              className="eq-field"
+            />
+          </div>
+        </div>
+
+        <fieldset className="eq-set">
+          <legend className="sr-only">Contact details: an email, a phone number, or both (at least one is required)</legend>
+          <div className="eq-row">
+            <div>
+              <label htmlFor="enquiry-email" className="eq-label">
+                Email
+              </label>
+              <input
+                id="enquiry-email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                placeholder="you@company.com"
+                maxLength={LIMITS.email}
+                aria-invalid={errors.email || errors.contact ? true : undefined}
+                aria-describedby={describe("enquiry-contact-help", errors.contact && "enquiry-contact-error", errors.email && "enquiry-email-error")}
+                value={values.email}
+                onChange={set("email")}
+                className="eq-field"
+              />
+              {err("enquiry-email-error", errors.email)}
+            </div>
+            <div>
+              <label htmlFor="enquiry-phone" className="eq-label">
+                Phone
+              </label>
+              <input
+                id="enquiry-phone"
+                name="phone"
+                type="tel"
+                autoComplete="tel"
+                placeholder="+91"
+                maxLength={LIMITS.phone}
+                aria-invalid={errors.phone || errors.contact ? true : undefined}
+                aria-describedby={describe("enquiry-contact-help", errors.contact && "enquiry-contact-error", errors.phone && "enquiry-phone-error")}
+                value={values.phone}
+                onChange={set("phone")}
+                className="eq-field"
+              />
+              {err("enquiry-phone-error", errors.phone)}
+            </div>
+          </div>
+          <p id="enquiry-contact-help" className="eq-help">
+            Email or phone is required.
+          </p>
+          {err("enquiry-contact-error", errors.contact)}
+        </fieldset>
+
+        <div>
+          <label htmlFor="enquiry-requirement" className="eq-label">
+            Your requirement{req}
+          </label>
+          <textarea
+            id="enquiry-requirement"
+            name="requirement"
+            rows={3}
+            placeholder="Tell us what you need."
+            maxLength={LIMITS.requirement}
+            required
+            aria-required="true"
+            aria-invalid={errors.requirement ? true : undefined}
+            aria-describedby={describe(errors.requirement && "enquiry-requirement-error")}
+            value={values.requirement}
+            onChange={set("requirement")}
+            className="eq-field eq-area"
+          />
+          {err("enquiry-requirement-error", errors.requirement)}
+        </div>
+
+        {/* Honeypot: hidden from people and assistive technology, tempting to bots. */}
+        <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
+          <label htmlFor="enquiry-website">Leave this field empty</label>
+          <input id="enquiry-website" name="website" type="text" tabIndex={-1} autoComplete="off" value={values.website} onChange={set("website")} />
+        </div>
+
+        <p className="eq-help">
+          Your details are only used to reply.{" "}
+          <Link href="/privacy" className="eq-link">
+            Privacy notice
+          </Link>
+          .
+        </p>
+        <button type="submit" className="eq-btn" disabled={status === "sending"}>
+          {status === "sending" ? (
+            "Sending…"
+          ) : (
+            <>
+              Send enquiry
+              <span aria-hidden="true">→</span>
+            </>
+          )}
+        </button>
+      </form>
     );
   }
 

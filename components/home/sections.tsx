@@ -1,9 +1,8 @@
 import Image from "next/image";
 import { CaseGallery } from "@/components/home/case-gallery";
 import { ServicesShowcase, type ShowcaseItem } from "@/components/home/services-showcase";
-import { ContactOptions } from "@/components/contact-options";
 import { CtaLink } from "@/components/cta-link";
-import { EnquiryForm } from "@/components/enquiry-form";
+import { EnquiryPanel } from "./enquiry-panel";
 import { Container } from "@/components/ui";
 import { cases } from "@/lib/cases";
 import { clients } from "@/lib/clients";
@@ -160,20 +159,23 @@ export function Services() {
 
 export function Cases() {
   return (
-    <section id="work" aria-labelledby="cases-heading" className="bg-line py-12 md:py-16">
-      <Container>
-        <Heading id="cases-heading" title="Proof through actual work">
-          Drag to look around, then watch a film.
-        </Heading>
-        <div className="mt-8">
-          <CaseGallery cases={cases} />
-        </div>
-        <p className="mt-6">
-          <CtaLink href="/work" label="cases_view_all" className="link">
-            See all work<span aria-hidden="true"> →</span>
+    <section id="work" aria-labelledby="cases-heading" className="bg-line relative flex min-h-svh flex-col">
+      <h2 id="cases-heading" className="sr-only">
+        Our work. Drag to explore. Select a project to watch.
+      </h2>
+      <div className="pointer-events-none absolute inset-x-0 bottom-6 z-10">
+        <Container>
+          <CtaLink href="/work" label="cases_view_all" className="btn btn-inverse pointer-events-auto">
+            See all work
+            <span aria-hidden="true" className="btn-arrow">
+              →
+            </span>
           </CtaLink>
-        </p>
-      </Container>
+        </Container>
+      </div>
+      <div className="flex flex-1 flex-col">
+        <CaseGallery cases={cases} />
+      </div>
     </section>
   );
 }
@@ -183,24 +185,5 @@ export function WhyAdinn() {
 }
 
 export function FinalConversion() {
-  return (
-    <section id="enquiry" aria-labelledby="final-heading" className="bg-line py-12 md:py-16">
-      <Container className="grid gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16">
-        <div>
-          <span aria-hidden="true" className="mb-4 block h-1 w-10 bg-brand" />
-          <h2 id="final-heading" className="text-h1">
-            Tell us what your business needs to achieve.
-          </h2>
-          <p className="prose-width mt-3 text-ash">
-            We will help you find the right combination of services and the right team.
-          </p>
-          <h3 className="text-h3 mt-8">Prefer to talk?</h3>
-          <ContactOptions className="mt-3" />
-        </div>
-        <div className="rounded-2xl bg-white p-6 md:p-8">
-          <EnquiryForm source="home" submitLabel="Discuss Your Project" />
-        </div>
-      </Container>
-    </section>
-  );
+  return <EnquiryPanel />;
 }

@@ -52,7 +52,8 @@ export function SmoothScroll() {
       for (const t of ScrollTrigger.getAll()) {
         if (t.animation && t.vars.scrub) {
           t.animation.progress(t.progress);
-          t.getTween()?.progress(1);
+          const tw = t.getTween() as { progress?: (v: number) => unknown } | undefined;
+          if (typeof tw?.progress === "function") tw.progress(1);
         }
       }
       // Reveal only once the story images are decoded (so no half-painted frame) and the synced state has been

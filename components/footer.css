@@ -1,0 +1,296 @@
+/* Footer. Every class is prefixed .ft- so nothing here reaches the rest of the site. */
+
+.ft {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin-top: auto;
+  background: #14161b; /* stable fallback while the image loads */
+  color: #ffffff;
+}
+
+/* ---- background: one colour picture, filtered to grey at rest; only this layer is filtered ---- */
+.ft-bg {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+}
+.ft-img {
+  object-fit: cover;
+  object-position: 50% 45%;
+}
+.ft-gray {
+  filter: grayscale(1);
+}
+/* the colour copy, shown only inside a soft circle that follows the mouse */
+@property --fr {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 1px;
+}
+.ft-color {
+  position: absolute;
+  inset: 0;
+  --fr: 1px;
+  -webkit-mask-image: radial-gradient(circle var(--fr) at var(--fx, 50%) var(--fy, 50%), #000 0%, #000 40%, transparent 100%);
+  mask-image: radial-gradient(circle var(--fr) at var(--fx, 50%) var(--fy, 50%), #000 0%, #000 40%, transparent 100%);
+  transition: --fr 700ms ease;
+}
+.ft[data-spot] .ft-color {
+  --fr: 260px;
+}
+/* touch screens: colour throughout; keyboard focus (no mouse over): colour throughout */
+@media (hover: none) {
+  .ft-color {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
+.ft:has(:focus-visible):not([data-spot]) .ft-color {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ft-color {
+    transition: none;
+  }
+}
+/* the same dark overlay in both states, above the picture and below the content */
+.ft-shade {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(8, 9, 12, 0.62) 0%, rgba(8, 9, 12, 0.5) 45%, rgba(8, 9, 12, 0.72) 100%);
+}
+
+/* ---- layout ---- */
+.ft-inner {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 1360px;
+  min-height: clamp(640px, 60vw, 960px);
+  margin: 0 auto;
+  padding: clamp(40px, 5vw, 72px) clamp(20px, 5vw, 64px) 20px;
+}
+.ft-inner a {
+  color: inherit;
+  text-decoration: none;
+}
+.ft-inner a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.ft a:focus-visible,
+.ft button:focus-visible,
+.ft summary:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+}
+
+.ft-cols {
+  margin-top: auto; /* the content sits at the bottom; the free space is above it */
+  display: grid;
+  grid-template-columns: 1.25fr 0.8fr 1fr;
+  gap: clamp(32px, 6vw, 96px);
+  align-items: start;
+}
+
+.ft-logo {
+  display: inline-block;
+}
+.ft-logo img {
+  width: auto;
+  height: 40px;
+}
+.ft-h {
+  margin: 20px 0 0;
+  font-size: clamp(2rem, 3.1vw, 2.75rem);
+  line-height: 1.1;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.ft-copy {
+  margin: 14px 0 0;
+  max-width: 27em;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.92);
+}
+.ft-copy + .ft-copy {
+  margin-top: 8px;
+}
+
+.ft-nav ul {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ft-nav a {
+  font-size: clamp(1.25rem, 1.7vw, 1.5rem);
+  line-height: 1.25;
+  font-weight: 500;
+}
+
+.ft-k {
+  margin: 0;
+  font-size: 0.75rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.85);
+}
+.ft-cta {
+  display: block;
+  margin-top: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.7);
+  font-size: clamp(1.25rem, 1.8vw, 1.5rem);
+  font-weight: 500;
+}
+.ft-lines {
+  display: grid;
+  gap: 2px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 1.0625rem;
+}
+.ft-places {
+  margin: 14px 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.92);
+}
+.ft-social {
+  display: flex;
+  gap: 18px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ft-social a {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+}
+
+/* ---- large ADINN (decorative, upright, never stretched) ---- */
+.ft-word {
+  margin: 0;
+  padding: clamp(40px, 6vw, 80px) 0 clamp(20px, 3vw, 40px);
+  text-align: center;
+  font-size: clamp(4rem, 11.6vw, 10.5rem);
+  line-height: 0.95;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  user-select: none;
+}
+
+/* ---- bottom bar ---- */
+.ft-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.55);
+  font-size: 0.875rem;
+}
+.ft-bar p {
+  margin: 0;
+}
+.ft-bar-links {
+  display: flex;
+  gap: 28px;
+}
+.ft-top {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.ft-top:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.ft-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-top: 16px;
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.75);
+}
+.ft-meta p {
+  margin: 0;
+}
+.ft-meta details p {
+  margin-top: 8px;
+  max-width: 36rem;
+}
+.ft-meta details ul {
+  margin: 4px 0 0;
+  padding: 0;
+  max-width: 36rem;
+  list-style: none;
+}
+.ft-meta summary {
+  margin-top: 6px;
+  cursor: pointer;
+}
+.ft-meta a {
+  text-decoration: underline;
+}
+
+/* ---- tablet ---- */
+@media (max-width: 1023.98px) {
+  .ft-cols {
+    grid-template-columns: 1fr 1fr;
+  }
+  .ft-brand {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---- mobile ---- */
+@media (max-width: 639.98px) {
+  .ft-inner {
+    min-height: 0;
+    padding: 40px 20px 20px;
+  }
+  .ft-cols {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+  .ft-img {
+    object-position: 58% 45%;
+  }
+  .ft-nav a,
+  .ft-lines a,
+  .ft-bar a,
+  .ft-top {
+    display: inline-block;
+    padding: 6px 0;
+  }
+  .ft-word {
+    font-size: clamp(3.5rem, 22vw, 6rem);
+    padding-top: 48px;
+  }
+  .ft-bar-links {
+    gap: 20px;
+  }
+}
+
+.ft-meta button {
+  color: #111111;
+}
