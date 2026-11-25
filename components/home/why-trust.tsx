@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, PointerEvent } from "react";
@@ -36,15 +35,15 @@ const panels = [
   },
   {
     label: "In-house production",
-    src: photos.production.src,
-    alt: "Illustrative: a sign painter finishing a roadside sign by hand",
-    pos: photos.production.position,
+    src: photos.printing.src,
+    alt: "An offset press hall with rolls of paper: printing is produced in-house",
+    pos: "38% 50%",
   },
   {
     label: "Eight connected services",
-    src: "/services/printing.webp",
-    alt: "Illustrative: a branded in-store display with matching shelf strips, a counter unit and a product standee",
-    pos: "56% 50%",
+    src: "/trust/eight-services.webp",
+    alt: "Illustrative: eight scenes, one for each Adinn service: outdoor, roadshows, signage, events, fixtures, printing, wall painting and digital",
+    pos: "50% 50%",
   },
   {
     label: "On-ground execution",
@@ -54,8 +53,77 @@ const panels = [
   },
 ];
 
+const CARD: CSSProperties = { position: "relative", height: "var(--h)", overflow: "visible", background: "none", borderRadius: 0 };
+
+/**
+ * Paints one card into a canvas as a gently wrapped surface with a fixed corner radius. It is one flat bitmap, so turning it
+ * round the gallery's ring never bends or sharpens the corners.
+ */
+function paintCard(cv: HTMLCanvasElement, img: HTMLImageElement, pos: string, g: Geo) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const W = Math.round(g.w * dpr);
+  const H = Math.round(g.h * dpr);
+  if (cv.width !== W || cv.height !== H) {
+    cv.width = W;
+    cv.height = H;
+  }
+  const ctx = cv.getContext("2d");
+  if (!ctx || !img.naturalWidth) return;
+  const iw = img.naturalWidth;
+  const ih = img.naturalHeight;
+  const ar = W / H;
+  const cw = iw / ih > ar ? ih * ar : iw;
+  const ch = iw / ih > ar ? ih : iw / ar;
+  const [px, py] = pos.split(" ").map((v) => parseFloat(v) / 100);
+  const cx = (iw - cw) * px;
+  const cy = (ih - ch) * py;
+  const half = ARC / 2;
+  const sh = Math.sin(half);
+  const k = TAPER / (1 - Math.cos(half));
+  const scaleAt = (ox: number) => 1 - k * (1 - Math.cos(Math.asin(Math.max(-1, Math.min(1, (ox / W) * 2 - 1)) * sh)));
+  const topAt = (ox: number) => (H * (1 - scaleAt(ox))) / 2;
+  const r = CORNER * dpr;
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(r, topAt(r));
+  for (let x = r; x <= W - r; x += 4) ctx.lineTo(x, topAt(x));
+  ctx.lineTo(W - r, topAt(W - r));
+  ctx.quadraticCurveTo(W, topAt(W), W, topAt(W) + r);
+  ctx.lineTo(W, H - topAt(W) - r);
+  ctx.quadraticCurveTo(W, H - topAt(W), W - r, H - topAt(W - r));
+  for (let x = W - r; x >= r; x -= 4) ctx.lineTo(x, H - topAt(x));
+  ctx.lineTo(r, H - topAt(r));
+  ctx.quadraticCurveTo(0, H - topAt(0), 0, H - topAt(0) - r);
+  ctx.lineTo(0, topAt(0) + r);
+  ctx.quadraticCurveTo(0, topAt(0), r, topAt(r));
+  ctx.closePath();
+  ctx.clip();
+  for (let ox = 0; ox < W; ox++) {
+    const th = Math.asin((((ox + 0.5) / W) * 2 - 1) * sh);
+    const u = th / ARC + 0.5;
+    const sw = Math.max(1, (((2 * sh) / (W * ARC)) / Math.cos(th)) * cw);
+    const sc = scaleAt(ox + 0.5);
+    ctx.drawImage(img, cx + u * cw - sw / 2, cy, sw, ch, ox, (H * (1 - sc)) / 2, 1.5, H * sc);
+  }
+  const gr = ctx.createLinearGradient(0, 0, W, 0); // a little shade at the sides, so the surface reads as gently wrapped
+  gr.addColorStop(0, "rgba(0,0,0,0.12)");
+  gr.addColorStop(0.3, "rgba(0,0,0,0)");
+  gr.addColorStop(0.7, "rgba(0,0,0,0)");
+  gr.addColorStop(1, "rgba(0,0,0,0.12)");
+  ctx.fillStyle = gr;
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+}
+
+const EDGE = "linear-gradient(90deg, transparent 0, #000 7%, #000 93%, transparent 100%)"; // soft edges: cards enter and leave without being cut off
+
 const N = panels.length;
 const COPIES = 2;
+const ARC = 0.6; // how far round a cylinder each card wraps (radians): a gentle wrap, flat in the middle
+const TAPER = 0.025; // the card is very slightly shorter at its sides: enough to feel curved, never an arch
+const CORNER = 14; // card corner radius in CSS px: fixed, drawn into the bitmap so it never changes while the card moves
 const TOTAL = N * COPIES;
 const AUTO = N / 52; // panels per second: one full cycle of five in about 52 s
 const MAX_V = 7; // panels per second: the fastest a fling may turn the cylinder
@@ -70,7 +138,7 @@ function geometry(width: number): Geo {
   const w = wide ? Math.min(width * 0.25, 400) : mid ? width * 0.34 : width * 0.62;
   const h = wide ? w * 0.84 : mid ? w * 0.86 : w * 1.02;
   const step = wide ? 24 : mid ? 23 : 21; // degrees between neighbouring panels (outer pair at about 48 degrees on desktop)
-  const gap = w * 0.06;
+  const gap = w * 0.09;
   const r = (w + gap) / (2 * Math.sin(((step / 2) * Math.PI) / 180)); // neighbours sit one panel width (+ gap) apart
   // where labels start and finish fading (in panels from the centre): on narrow screens the outer labels go first
   const labelFade: [number, number] = wide ? [2.35, 2.95] : [1.45, 1.85];
@@ -105,6 +173,30 @@ export function WhyTrust() {
   const [reduced, setReduced] = useState(false);
   const [ready, setReady] = useState(false);
 
+  const canvases = useRef<(HTMLCanvasElement | null)[]>([]);
+  const pics = useRef<(HTMLImageElement | null)[]>([]);
+  const paintAll = useCallback(() => {
+    for (let i = 0; i < TOTAL; i++) {
+      const cv = canvases.current[i];
+      const img = pics.current[i % N];
+      if (cv && img?.complete) paintCard(cv, img, panels[i % N].pos, geo.current);
+    }
+  }, []);
+
+  // load each photograph once, then paint every card (and repaint whenever the gallery is resized)
+  useEffect(() => {
+    let alive = true;
+    panels.forEach((p, n) => {
+      const img = new window.Image();
+      img.onload = () => alive && paintAll();
+      img.src = p.src;
+      pics.current[n] = img;
+    });
+    return () => {
+      alive = false;
+    };
+  }, [paintAll]);
+
   /** Places every panel for the current position. */
   const render = useCallback(() => {
     const g = geo.current;
@@ -116,7 +208,7 @@ export function WhyTrust() {
       const deg = s * g.step;
       const rad = (deg * Math.PI) / 180;
       const x = g.r * Math.sin(rad);
-      const z = g.r * Math.cos(rad) - g.r;
+      const z = g.r * Math.cos(rad) - g.r; // every panel sits on the same ring: the centre is not pulled out of it
       const a = Math.abs(s);
       const op = a <= 2.35 ? 1 : a >= 2.95 ? 0 : 1 - (a - 2.35) / 0.6; // fade only far out, where a panel is nearly edge-on
       el.style.transform = `translate3d(${x.toFixed(2)}px,0,${z.toFixed(2)}px) rotateY(${deg.toFixed(3)}deg)`;
@@ -142,6 +234,7 @@ export function WhyTrust() {
       el.style.setProperty("--w", `${g.w}px`);
       el.style.setProperty("--h", `${g.h}px`);
       el.style.setProperty("--persp", `${g.persp}px`);
+      paintAll();
       render();
     };
     fit();
@@ -149,7 +242,7 @@ export function WhyTrust() {
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [render]);
+  }, [render, paintAll]);
 
   // Reduced motion: no automatic turning and no momentum.
   useEffect(() => {
@@ -313,7 +406,7 @@ export function WhyTrust() {
           role="region"
           aria-roledescription="carousel"
           aria-label="Why trust Adinn: five reasons. Use the left and right arrow keys to turn the gallery."
-          style={{ "--w": `${G0.w}px`, "--h": `${G0.h}px`, "--persp": `${G0.persp}px` } as CSSProperties}
+          style={{ "--w": `${G0.w}px`, "--h": `${G0.h}px`, "--persp": `${G0.persp}px`, WebkitMaskImage: EDGE, maskImage: EDGE } as CSSProperties}
           onKeyDown={onKey}
           onPointerEnter={(e) => {
             if (e.pointerType === "mouse") st.current.hover = true;
@@ -340,14 +433,12 @@ export function WhyTrust() {
                   className="wt-item"
                   aria-hidden={clone ? true : undefined}
                 >
-                  <div className="wt-card">
-                    <Image
-                      src={p.src}
-                      alt={clone ? "" : p.alt}
-                      fill
-                      draggable={false}
-                      sizes="(min-width: 1024px) 720px, (min-width: 640px) 60vw, 120vw"
-                      style={{ objectPosition: p.pos }}
+                  <div className="wt-card" style={CARD} role={clone ? undefined : "img"} aria-label={clone ? undefined : p.alt}>
+                    <canvas
+                      ref={(el) => {
+                        canvases.current[i] = el;
+                      }}
+                      style={{ display: "block", width: "100%", height: "100%" }}
                     />
                   </div>
                   <p

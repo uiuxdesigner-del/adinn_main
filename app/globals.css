@@ -2470,6 +2470,9 @@ body:has(header[data-float]) .vs[data-live] .vs-skip {
   overflow: hidden; /* the cylinder never widens the page */
   perspective: var(--persp);
   perspective-origin: 50% 40%;
+  /* cards enter and leave through soft edges instead of being cut off */
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 7%, #000 93%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 7%, #000 93%, transparent 100%);
   touch-action: pan-y; /* vertical page scrolling stays native on touch; horizontal gestures reach the gallery */
   cursor: grab;
   user-select: none;
@@ -2503,15 +2506,30 @@ body:has(header[data-float]) .vs[data-live] .vs-skip {
 .wt-card {
   position: relative;
   height: var(--h);
-  overflow: hidden;
-  border-radius: 0.75rem;
-  background: #ecebe8;
-  backface-visibility: hidden;
+  transform-style: preserve-3d; /* the slices below form one curved surface */
 }
-.wt-card img {
-  object-fit: cover;
+.wt-strip {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  overflow: hidden;
+  backface-visibility: hidden;
+  background: #ecebe8;
+}
+.wt-strip:first-child {
+  border-radius: 0.75rem 0 0 0.75rem;
+}
+.wt-strip:last-child {
+  border-radius: 0 0.75rem 0.75rem 0;
+}
+.wt-pic {
+  position: absolute;
+  top: 0;
+  width: var(--w);
+  height: 100%;
+  background-size: cover;
+  background-repeat: no-repeat;
   pointer-events: none;
-  -webkit-user-drag: none;
 }
 .wt-label {
   margin: 0.875rem auto 0;

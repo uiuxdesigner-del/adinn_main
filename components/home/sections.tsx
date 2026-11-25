@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { CaseFilm } from "@/components/home/case-film";
+import { CaseGallery } from "@/components/home/case-gallery";
 import { ServicesShowcase, type ShowcaseItem } from "@/components/home/services-showcase";
 import { ContactOptions } from "@/components/contact-options";
 import { CtaLink } from "@/components/cta-link";
@@ -95,7 +95,7 @@ export function ClientTrust() {
 
 export function Solutions() {
   return (
-    <section id="solutions" aria-labelledby="solutions-heading" className="sx-section">
+    <section id="solutions" aria-labelledby="solutions-heading" className="sx-section" style={{ overflowX: "clip" }}>
       <Container>
         <h2 id="solutions-heading" className="sx-heading">
           Solutions built around your business needs
@@ -163,63 +163,11 @@ export function Cases() {
     <section id="work" aria-labelledby="cases-heading" className="bg-line py-12 md:py-16">
       <Container>
         <Heading id="cases-heading" title="Proof through actual work">
-          Campaign films published by Adinn. Details and results are shown only where they have been
-          verified, so some fields stay empty until each client approves them.
+          Drag to look around, then watch a film.
         </Heading>
-        <ul className="mt-8 grid gap-5 md:grid-cols-2">
-          {cases.map((c) => {
-            const d = c.details;
-            const rows: [string, string][] = [];
-            if (d.challenge) rows.push(["Business challenge", d.challenge]);
-            if (d.services?.length) rows.push(["Services used", d.services.join(", ")]);
-            const execution = [d.strategy, d.coverage].filter(Boolean).join(" ") || c.note;
-            if (execution) rows.push(["Execution", execution]);
-            if (d.results) rows.push(["Verified results", d.results]);
-            const pending = !d.challenge || !d.results;
-            return (
-              <li key={c.id} className="flex flex-col rounded-2xl bg-white p-6">
-                <div className="flex h-16 items-center">
-                  {c.logo && (
-                    <Image
-                      src={`/clients/${c.logo.file}.webp`}
-                      alt=""
-                      width={c.logo.w}
-                      height={c.logo.h}
-                      sizes="160px"
-                      className="h-full max-h-16 w-auto max-w-[10rem] object-contain"
-                    />
-                  )}
-                </div>
-                <h3 className="text-h2 mt-2">{c.client}</h3>
-                <p className="text-note text-ash">Campaign film</p>
-                {rows.length > 0 && (
-                  <dl className="mt-3 space-y-2 text-ash">
-                    {rows.map(([k, v]) => (
-                      <div key={k}>
-                        <dt className="font-medium text-ink">{k}</dt>
-                        <dd>{v}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                )}
-                {pending && (
-                  <p className="text-note mt-3 text-ash">
-                    The challenge{d.results ? "" : ", services used and results"} will be published once the
-                    client approves them.
-                  </p>
-                )}
-                <div className="mt-4">
-                  <CaseFilm src={c.video} client={c.client} />
-                </div>
-                <p className="mt-auto pt-4">
-                  <CtaLink href={`/work#${c.id}`} label={`case_${c.id}`} className="link inline-block py-1">
-                    View the {c.client} case study<span aria-hidden="true"> →</span>
-                  </CtaLink>
-                </p>
-              </li>
-            );
-          })}
-        </ul>
+        <div className="mt-8">
+          <CaseGallery cases={cases} />
+        </div>
         <p className="mt-6">
           <CtaLink href="/work" label="cases_view_all" className="link">
             See all work<span aria-hidden="true"> →</span>

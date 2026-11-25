@@ -6,6 +6,7 @@ import type { MouseEvent, ReactNode } from "react";
 import { CtaLink } from "@/components/cta-link";
 import { enquiryHref } from "@/lib/navigation";
 import { lockScroll } from "@/lib/scroll-lock";
+import { gsap, MOTION_OK, useGSAP } from "@/lib/gsap";
 import type { Solution } from "@/lib/solutions";
 import { verticals } from "@/lib/verticals";
 
@@ -152,6 +153,70 @@ export function SolutionCards({ solutions }: { solutions: Solution[] }) {
   const opener = useRef<HTMLButtonElement | null>(null);
   const unlock = useRef<((restore?: boolean) => void) | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  const grid = useRef<HTMLDivElement>(null);
+
+  /* Scroll-scrubbed parallax in both directions (scrolling back plays it in reverse). Each card tilts up out of the page like a
+     panel being lifted: it starts leaning back, slid towards its own side of the grid and lower, then settles flat while the
+     text inside lags slightly behind the card and the photograph drifts inside its frame. The heading slides in from the left
+     and the intro from the right. Nothing fades: every piece stays opaque and just moves. */
+  useGSAP(
+    () => {
+      const g = grid.current;
+      const section = g?.closest<HTMLElement>(".sx-section");
+      if (!g || !section) return;
+      const mm = gsap.matchMedia();
+      mm.add(MOTION_OK, () => {
+        const small = window.matchMedia("(max-width: 767.98px)").matches;
+        const k = small ? 0.5 : 1; // gentler travel on phones
+        const scrub = { scrub: 0.8 };
+
+        section.querySelectorAll(".sx-heading, .sx-intro").forEach((el, i) => {
+          const dir = i === 0 ? -1 : 1;
+          gsap.fromTo(
+            el,
+            { x: dir * 90 * k, y: 40 * k },
+            { x: 0, y: 0, ease: "power2.out", scrollTrigger: { trigger: section, start: "top 92%", end: "top 48%", ...scrub } },
+          );
+          // leaving: lifts away and drifts back the other way while the section scrolls off the top
+          gsap.fromTo(
+            el,
+            { yPercent: 0, xPercent: 0 },
+            { yPercent: -(60 + i * 40), xPercent: -dir * 6, ease: "none", scrollTrigger: { trigger: el, start: "top 22%", end: "top -60%", ...scrub } },
+          );
+        });
+
+        const gc = g.getBoundingClientRect();
+        gsap.utils.toArray<HTMLElement>(".sx-grid > .sx-card, .sx-duo > .sx-card", g).forEach((el) => {
+          const r = el.getBoundingClientRect();
+          const off = (r.left + r.width / 2 - (gc.left + gc.width / 2)) / gc.width; // -0.5 .. 0.5: which side of the grid
+          const dir = Math.abs(off) < 0.12 ? 0 : Math.sign(off);
+          gsap.fromTo(
+            el,
+            { y: 150 * k, x: dir * 70 * k, rotationX: 16, rotationY: dir * -7, scale: 0.95, transformPerspective: 1100, transformOrigin: "50% 100%" },
+            { y: 0, x: 0, rotationX: 0, rotationY: 0, scale: 1, ease: "power2.out", scrollTrigger: { trigger: el, start: "top 106%", end: "top 58%", ...scrub } },
+          );
+          // the text rides a little slower than the card, which gives the card depth
+          const text = el.querySelector<HTMLElement>(".sx-text");
+          if (text) {
+            gsap.fromTo(text, { y: 36 * k }, { y: 0, ease: "none", scrollTrigger: { trigger: el, start: "top 106%", end: "top 40%", ...scrub } });
+          }
+          // photographs drift inside their frame (object-position), so card clipping and the hover zoom are untouched
+          el.querySelectorAll<HTMLImageElement>(".sx-pic img").forEach((img, j) => {
+            const x = img.style.objectPosition.split(" ")[0] || "50%";
+            const y0 = parseFloat(img.style.objectPosition.split(" ")[1] ?? "50") || 50;
+            const d = 16 * (j % 2 ? -1 : 1);
+            gsap.fromTo(
+              img,
+              { objectPosition: `${x} ${y0 - d}%` },
+              { objectPosition: `${x} ${y0 + d}%`, ease: "none", scrollTrigger: { trigger: el, start: "top bottom", end: "bottom top", scrub: true } },
+            );
+          });
+        });
+      });
+    },
+    { scope: grid },
+  );
+
   const byId = Object.fromEntries(solutions.map((s, i) => [s.id, { s, n: i + 1 }]));
   const current = openId ? byId[openId] : null;
 
@@ -209,7 +274,7 @@ export function SolutionCards({ solutions }: { solutions: Solution[] }) {
 
   return (
     <>
-      <div className="sx-grid">
+      <div className="sx-grid" ref={grid}>
         {card(
           "brand-launch",
           "sx-launch",
