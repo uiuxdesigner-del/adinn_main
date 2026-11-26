@@ -70,7 +70,8 @@
   flex-direction: column;
   width: 100%;
   max-width: 1360px;
-  min-height: clamp(640px, 60vw, 960px);
+  /* about 660px on a 1366px laptop (it was 820px, taller than the screen), still 960px at 1920px */
+  min-height: clamp(640px, calc(54.15vw - 80px), 960px);
   margin: 0 auto;
   padding: clamp(40px, 5vw, 72px) clamp(20px, 5vw, 64px) 20px;
 }
@@ -183,7 +184,8 @@
   margin: 0;
   padding: clamp(40px, 6vw, 80px) 0 clamp(20px, 3vw, 40px);
   text-align: center;
-  font-size: clamp(4rem, 11.6vw, 10.5rem);
+  /* about 128px on a 1366px laptop, the full 168px at 1920px */
+  font-size: clamp(4rem, calc(7.22vw + 29px), 10.5rem);
   line-height: 0.95;
   font-weight: 600;
   letter-spacing: -0.02em;
@@ -209,7 +211,6 @@
   gap: 28px;
 }
 .ft-top {
-  padding: 0;
   border: 0;
   background: none;
   color: inherit;
@@ -277,8 +278,7 @@
   }
   .ft-nav a,
   .ft-lines a,
-  .ft-bar a,
-  .ft-top {
+  .ft-bar a {
     display: inline-block;
     padding: 6px 0;
   }

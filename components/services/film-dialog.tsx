@@ -34,7 +34,7 @@ export function FilmDialog({ src, client, className = "" }: { src: string; clien
       <button
         ref={opener}
         type="button"
-        className={className}
+        className={`button-pill ${className}`}
         onClick={() => {
           setFailed(false);
           setOpen(true);
@@ -78,7 +78,7 @@ export function FilmDialog({ src, client, className = "" }: { src: string; clien
               type="button"
               onClick={() => dialog.current?.close()}
               aria-label="Close film"
-              className="absolute right-3 top-3 grid h-10 w-10 cursor-pointer place-items-center rounded-full bg-white/90 text-lg leading-none text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              className="button-icon absolute right-3 top-3 bg-white/90 text-lg leading-none text-ink"
             >
               ×
             </button>

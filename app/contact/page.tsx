@@ -24,7 +24,9 @@ export default function ContactPage() {
   return (
     <div className="ct">
       <Container className="ct-wrap">
-        <h1 className="ct-h1">Let’s talk.</h1>
+        <h1 className="ct-h1">
+          Let’s <span className="ct-accent">talk.</span>
+        </h1>
         <p className="ct-lead">Tell us what you need. We’ll help you find the right team.</p>
 
         <div className="ct-grid">

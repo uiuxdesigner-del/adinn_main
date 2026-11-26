@@ -83,30 +83,33 @@ body {
     max-width: 38rem;
   }
 
+  /* Button colours and motion; shared sizing lives in app/buttons.css. */
   .btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    min-height: 3rem;
-    padding: 0.625rem 1.75rem;
     border: 1px solid #111111;
-    border-radius: 0.5rem;
-    font-size: 0.9375rem;
-    line-height: 1.3;
-    font-weight: 500;
-    text-align: center;
-    cursor: pointer;
     transition:
       background-color 0.18s ease,
       color 0.18s ease,
       border-color 0.18s ease;
   }
+  .btn:focus-visible {
+    outline: 2px solid #111111;
+    outline-offset: 3px;
+  }
+  .on-dark .btn:focus-visible,
+  .btn-inverse:focus-visible,
+  .btn-outline-inverse:focus-visible {
+    outline-color: #ffffff;
+  }
+  .btn:disabled,
+  .btn[aria-disabled="true"] {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
   .btn-primary {
     background: #111111;
     color: #ffffff;
   }
-  .btn-primary:hover {
+  .btn-primary:hover:not(:disabled):not([aria-disabled="true"]) {
     background: #555555;
     border-color: #555555;
   }
@@ -114,7 +117,7 @@ body {
     background: #ffffff;
     color: #111111;
   }
-  .btn-secondary:hover {
+  .btn-secondary:hover:not(:disabled):not([aria-disabled="true"]) {
     background: #e5e5e5;
   }
   .btn-inverse {
@@ -122,7 +125,7 @@ body {
     color: #111111;
     border-color: #ffffff;
   }
-  .btn-inverse:hover {
+  .btn-inverse:hover:not(:disabled):not([aria-disabled="true"]) {
     background: #e5e5e5;
     border-color: #e5e5e5;
   }
@@ -131,7 +134,7 @@ body {
     color: #ffffff;
     border-color: #ffffff;
   }
-  .btn-outline-inverse:hover {
+  .btn-outline-inverse:hover:not(:disabled):not([aria-disabled="true"]) {
     background: #555555;
   }
 
@@ -194,6 +197,8 @@ html.lenis body {
 
 .btn-arrow {
   display: inline-block;
+  font-size: 1em;
+  line-height: 1;
   transition: transform 0.2s ease;
 }
 .btn:hover .btn-arrow {
@@ -1261,7 +1266,7 @@ html[data-restoring] #shop-story {
   min-height: 4.75rem;
   padding: 0.625rem 0.75rem;
   border: 1px solid transparent;
-  border-radius: 0.875rem;
+  border-radius: 9999px;
   color: rgba(255, 255, 255, 0.72);
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
   cursor: pointer;
@@ -1301,7 +1306,7 @@ html[data-restoring] #shop-story {
 .es-hl,
 .es-tabs:not([data-hl]) .es-tab[aria-selected="true"] {
   border: 1px solid rgba(255, 255, 255, 0.42);
-  border-radius: 0.875rem;
+  border-radius: 9999px;
   background: rgba(20, 22, 20, 0.34);
   -webkit-backdrop-filter: blur(12px) saturate(1.2);
   backdrop-filter: blur(12px) saturate(1.2);
@@ -1402,17 +1407,6 @@ html[data-restoring] #shop-story {
   margin-top: 1.5rem;
 }
 .es-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  height: 2.875rem;
-  padding: 0 1.25rem;
-  border-radius: 0.625rem;
-  font-size: 0.9375rem;
-  font-weight: 500;
-  line-height: 1;
-  white-space: nowrap;
   transition:
     background-color 0.15s ease,
     color 0.15s ease;
@@ -1430,20 +1424,20 @@ html[data-restoring] #shop-story {
   background: #111111;
   color: #ffffff;
 }
-.es-btn-primary:hover {
+.es-btn-primary:hover:not(:disabled):not([aria-disabled="true"]) {
   background: #2e2e2e;
 }
-.es-btn-primary:active {
+.es-btn-primary:active:not(:disabled):not([aria-disabled="true"]) {
   background: #000000;
 }
 .es-btn-secondary {
   background: #ececea;
   color: #111111;
 }
-.es-btn-secondary:hover {
+.es-btn-secondary:hover:not(:disabled):not([aria-disabled="true"]) {
   background: #e0e0dd;
 }
-.es-btn-secondary:active {
+.es-btn-secondary:active:not(:disabled):not([aria-disabled="true"]) {
   background: #d4d4d1;
 }
 .es-btn:focus-visible {
@@ -1784,20 +1778,10 @@ body:has(header[data-float]) .vs[data-live] .vs-skip {
 
 /* the one button style, used on every card */
 .sx-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  height: 2.75rem;
   margin-top: 1.125rem;
-  padding: 0 1.25rem;
   border: 1px solid #d9d9d4;
-  border-radius: 999px;
   background: #ffffff;
   color: #111111;
-  font-size: 0.9375rem;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
   box-shadow: 0 1px 2px rgba(17, 17, 17, 0.06);
   transition:
     border-color 0.2s ease,
@@ -2104,11 +2088,13 @@ body:has(header[data-float]) .vs[data-live] .vs-skip {
 /* ---- desktop: the approved bento ---- */
 @media (min-width: 1024px) {
   .sx-heading {
-    font-size: 2.75rem;
+    /* about 39px on a 1366px laptop, the full 44px from about 1600px */
+    font-size: clamp(2.125rem, 0.4rem + 2.4vw, 2.75rem);
   }
   .sx-grid {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.96fr);
-    grid-template-rows: minmax(28rem, auto) minmax(25rem, auto);
+    /* rows scale with the screen: shorter on laptops, the original 28rem / 25rem on large screens */
+    grid-template-rows: minmax(clamp(23rem, 27vw, 28rem), auto) minmax(clamp(20rem, 24vw, 25rem), auto);
     grid-template-areas: var(--areas, "launch expansion awareness" "duo duo awareness");
   }
   .sx-grid > * {
@@ -2153,7 +2139,7 @@ body:has(header[data-float]) .vs[data-live] .vs-skip {
     padding-top: 3.5rem;
   }
   .sx-awareness .sx-title {
-    font-size: 2.375rem;
+    font-size: clamp(2rem, 0.9rem + 1.6vw, 2.375rem);
   }
   .sx-awareness .sx-aware-art {
     min-height: 0;
@@ -2175,6 +2161,46 @@ body:has(header[data-float]) .vs[data-live] .vs-skip {
     right: 6%;
     top: auto;
     bottom: 6%;
+  }
+}
+
+/* ---- laptops (1024-1599px): the same bento, with shorter artwork and tighter card padding so the grid fits better ---- */
+@media (min-width: 1024px) and (max-width: 1599.98px) {
+  .sx-section {
+    padding: 3.25rem 0 3.5rem;
+  }
+  .sx-grid {
+    margin-top: 1.5rem;
+  }
+  .sx-text {
+    padding: 1.5rem 1.5rem 0;
+  }
+  .sx-foot {
+    padding: 0 1.5rem 1.5rem;
+  }
+  .sx-title {
+    font-size: 1.75rem;
+  }
+  .sx-summary {
+    font-size: 1rem;
+  }
+  .sx-btn {
+    margin-top: 0.875rem;
+  }
+  .sx-launch-photo {
+    min-height: 10.5rem;
+    margin-top: 1.125rem;
+  }
+  .sx-orbit {
+    min-height: 11rem;
+  }
+  .sx-lead-art,
+  .sx-retail-art {
+    min-height: 11rem;
+    margin: 1rem 1.5rem 1rem;
+  }
+  .sx-awareness .sx-text {
+    padding-top: 2.75rem;
   }
 }
 
@@ -2230,18 +2256,12 @@ body:has(header[data-float]) .vs[data-live] .vs-skip {
   top: 0.875rem;
   right: 0.875rem;
   z-index: 2;
-  display: grid;
-  place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
   border: 1px solid #d5d5d0;
-  border-radius: 999px;
   background: #ffffff;
   color: #111111;
-  cursor: pointer;
   transition: background-color 0.15s ease;
 }
-.sx-close:hover {
+.sx-close:hover:not(:disabled):not([aria-disabled="true"]) {
   background: #f1f3ee;
 }
 .sx-kicker {
@@ -2360,19 +2380,11 @@ body:has(header[data-float]) .vs[data-live] .vs-skip {
   border-top: 1px solid #e4e4df;
 }
 .sx-cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-height: 3.25rem;
-  padding: 0 1.75rem;
-  border-radius: 999px;
   background: var(--sx-forest);
   color: #ffffff;
-  font-size: 1.0625rem;
-  font-weight: 500;
   transition: background-color 0.18s ease;
 }
-.sx-cta:hover {
+.sx-cta:hover:not(:disabled):not([aria-disabled="true"]) {
   background: #244a29;
 }
 .sx-cta .sx-arrow {
@@ -2607,33 +2619,10 @@ body:has(header[data-float]) .vs[data-live] .vs-skip {
 .wt-link:hover .wt-arrow {
   transform: translateX(4px);
 }
-/* the one discreet Pause / Play control */
-.wt-pause {
-  display: flex;
-  align-items: center;
-  gap: 0.375rem;
-  margin: 0.25rem auto 0;
-  min-height: 2.25rem;
-  padding: 0 0.75rem;
-  border-radius: 999px;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: #555555;
-  cursor: pointer;
-  transition: color 0.15s ease, background-color 0.15s ease;
-}
-.wt-pause:hover {
-  color: #111111;
-  background: #f1f1ef;
-}
 .wt-foot {
-  margin-top: 1.5rem;
+  margin-top: 1.25rem;
   padding: 0 1rem;
   text-align: center;
-}
-.wt-btn {
-  padding: 0 1.375rem;
-  min-height: 3rem;
 }
 .wt-btn svg {
   flex: none;
@@ -2653,24 +2642,23 @@ body:has(header[data-float]) .vs[data-live] .vs-skip {
 }
 @media (min-width: 768px) {
   .wt {
-    padding: 4rem 0;
+    padding: clamp(3rem, 4.5vw, 4rem) 0;
   }
   .wt-heading {
     font-size: 2.25rem;
   }
   .wt-gallery {
-    margin-top: 2.5rem;
+    margin-top: clamp(1.75rem, 2.6vw, 2.5rem);
   }
 }
 @media (min-width: 1024px) {
   .wt-heading {
-    font-size: 2.5rem;
+    font-size: clamp(2.125rem, 0.9rem + 1.6vw, 2.5rem);
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .wt-btn svg,
-  .wt-arrow,
-  .wt-pause {
+  .wt-arrow {
     transition: none;
   }
   .wt-link:hover .wt-arrow {

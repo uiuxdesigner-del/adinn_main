@@ -27,6 +27,10 @@ export function EnquiryPanel() {
         <div className="eq-shade" aria-hidden="true" />
         <div className="eq-top">
           <div className="eq-contact">
+            <div className="eq-intro">
+              <p className="eq-intro-h">Your next campaign starts here.</p>
+              <p className="eq-intro-p">Tell us what you have in mind. We’ll help you find the right team.</p>
+            </div>
             {(tel || wa) && (
               <div className="eq-group">
                 <p className="eq-k">Talk to us</p>

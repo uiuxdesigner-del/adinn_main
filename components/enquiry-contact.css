@@ -1,20 +1,24 @@
 /* Contact page (/contact): dark layout. Every class is prefixed .ct- so nothing here reaches the rest of the site. */
 
 .ct {
-  background: #0e0809;
+  background: #10090b;
   color: #f6f1ea;
 }
 .ct-wrap {
-  padding-top: clamp(40px, 6vw, 88px);
-  padding-bottom: clamp(56px, 7vw, 104px);
+  padding-top: clamp(40px, 4.5vw, 88px);
+  padding-bottom: clamp(56px, 5.5vw, 104px);
 }
 .ct-h1 {
   margin: 0;
-  font-size: clamp(3rem, 1.8rem + 5.4vw, 6rem);
+  /* 64px at 1024px, about 74px on a 1366px laptop, 88px at 1920px, up to 96px; about 48px on phones (44px minimum) */
+  font-size: clamp(2.75rem, calc(2.68vw + 37px), 6rem);
   line-height: 1;
   font-weight: 400;
   letter-spacing: -0.035em;
   color: #f6f1ea;
+}
+.ct-accent {
+  color: #d6212a; /* Adinn red */
 }
 .ct-lead {
   margin: clamp(10px, 1.2vw, 16px) 0 0;
@@ -25,15 +29,16 @@
 }
 .ct-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
-  gap: clamp(40px, 6vw, 96px);
-  margin-top: clamp(40px, 5vw, 72px);
+  /* the form takes about 70% of the width, the contact details the rest */
+  grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
+  gap: clamp(56px, 5vw, 72px);
+  margin-top: clamp(36px, 3.6vw, 72px);
 }
 
 /* ---- form ---- */
 .ct-form {
   display: grid;
-  gap: 28px;
+  gap: clamp(22px, 2vw, 28px);
 }
 .ct-row {
   display: grid;
@@ -51,7 +56,7 @@
   margin-bottom: 2px;
   font-size: 1rem;
   line-height: 1.4;
-  font-weight: 600;
+  font-weight: 500;
   color: #f6f1ea;
 }
 .ct-label span[aria-hidden="true"] {
@@ -66,7 +71,7 @@
   width: 100%;
   padding: 10px 0 12px;
   border: 0;
-  border-bottom: 1px solid rgba(246, 241, 234, 0.55);
+  border-bottom: 1px solid rgba(246, 241, 234, 0.42);
   border-radius: 0;
   background: transparent;
   color: #f6f1ea;
@@ -90,26 +95,109 @@
   border-bottom-color: #ff9aa0;
 }
 .ct-area {
+  height: 132px;
   min-height: 120px;
   resize: vertical;
   line-height: 1.5;
 }
-.ct-selectwrap {
+/* ---- service select (components/contact-select.tsx) ---- */
+.ct-sel {
   position: relative;
 }
-.ct-select {
-  appearance: none;
-  -webkit-appearance: none;
-  padding-right: 40px;
+.ct-sel-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
   cursor: pointer;
-  color-scheme: dark;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f6f1ea' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 4px center;
-  background-size: 20px 20px;
 }
-.ct-select option {
-  background: #1b1315;
+.ct-sel-trigger:focus {
+  outline: none;
+}
+.ct-sel-trigger:focus-visible {
+  outline: 2px solid #f6f1ea;
+  outline-offset: 4px;
+  border-bottom-color: #f6f1ea;
+}
+.ct-sel[data-open] .ct-sel-trigger {
+  border-bottom-color: #f6f1ea;
+}
+.ct-sel-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #ffffff;
+}
+.ct-sel-chevron {
+  flex: none;
+  margin-right: 2px;
+  color: #f6f1ea;
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ct-sel[data-open] .ct-sel-chevron {
+  transform: rotate(180deg);
+}
+/* The menu reveals downwards (or upwards) by clipping, with a short slide; it stays fully opaque the whole time. */
+.ct-menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 40;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid rgba(246, 241, 234, 0.16);
+  border-radius: 12px;
+  background: #1c1517;
+  box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.7);
+  color-scheme: dark;
+  outline: none;
+  clip-path: inset(0 0 100% 0 round 12px);
+  transform: translateY(-6px);
+  transition:
+    clip-path 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ct-menu[data-up] {
+  top: auto;
+  bottom: calc(100% + 8px);
+  clip-path: inset(100% 0 0 0 round 12px);
+  transform: translateY(6px);
+}
+.ct-menu[data-shown] {
+  clip-path: inset(0 0 0 0 round 12px);
+  transform: none;
+}
+.ct-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 8px;
+  font-size: 1rem;
+  line-height: 1.3;
+  color: #e9e4de;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.ct-item[data-active] {
+  background: rgba(246, 241, 234, 0.08);
+  color: #ffffff;
+}
+.ct-item[aria-selected="true"] {
+  color: #ffffff;
+  font-weight: 500;
+}
+.ct-item-check {
+  flex: none;
   color: #f6f1ea;
 }
 .ct-help {
@@ -173,30 +261,20 @@
 
 /* the privacy sentence sits directly above the button, 18px apart */
 .ct-form > .ct-help + .ct-btn {
-  margin-top: -10px;
+  margin-top: calc(18px - clamp(22px, 2vw, 28px)); /* cancels the form's row gap down to 18px */
 }
 .ct-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
   justify-self: start;
-  height: 48px;
-  padding: 0 28px;
   border: 0;
-  border-radius: 999px;
   background: #f4efe9;
   color: #14100f;
   font: inherit;
-  font-size: 1rem;
-  font-weight: 500;
-  cursor: pointer;
   transition: background-color 0.2s ease, transform 0.2s ease;
 }
-.ct-btn:hover:not(:disabled) {
+.ct-btn:hover:not(:disabled):not([aria-disabled="true"]) {
   background: #ffffff;
 }
-.ct-btn:active:not(:disabled) {
+.ct-btn:active:not(:disabled):not([aria-disabled="true"]) {
   transform: translateY(1px);
 }
 .ct-btn:focus-visible {
@@ -280,7 +358,9 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .ct-field,
-  .ct-btn {
+  .ct-btn,
+  .ct-sel-chevron,
+  .ct-menu {
     transition: none;
   }
 }

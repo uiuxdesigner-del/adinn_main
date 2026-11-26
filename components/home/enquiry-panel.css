@@ -31,15 +31,31 @@
   display: grid;
   grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
   gap: clamp(24px, 5vw, 72px);
-  padding: clamp(104px, 9vw, 132px) max(5%, calc((100% - 1280px) / 2)) 0;
+  padding: clamp(96px, 7.5vw, 132px) max(3%, calc((100% - 1280px) / 2)) 0;
 }
 
 /* ---- contact details (upper left) ---- */
 .eq-contact {
-  align-self: center;
+  align-self: start; /* top-aligned with the form */
   display: grid;
-  gap: 36px;
-  padding-left: 4%;
+  gap: 32px;
+}
+.eq-intro {
+  max-width: 24rem;
+}
+.eq-intro-h {
+  margin: 0;
+  font-size: clamp(1.5rem, 1.1rem + 1.1vw, 2.125rem);
+  line-height: 1.15;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: #111111;
+}
+.eq-intro-p {
+  margin: 10px 0 0;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: #5b5b57;
 }
 .eq-group {
   display: grid;
@@ -198,29 +214,19 @@
 }
 
 .eq-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
   justify-self: start;
-  height: 44px;
-  padding: 0 20px;
   border: 0;
-  border-radius: 8px;
   background: #14161d;
   color: #ffffff;
   font: inherit;
-  font-size: 0.9375rem;
-  font-weight: 500;
-  cursor: pointer;
   transition:
     background-color 0.15s ease,
     transform 0.15s ease;
 }
-.eq-btn:hover:not(:disabled) {
+.eq-btn:hover:not(:disabled):not([aria-disabled="true"]) {
   background: #2c2f3a;
 }
-.eq-btn:active:not(:disabled) {
+.eq-btn:active:not(:disabled):not([aria-disabled="true"]) {
   transform: translateY(1px);
 }
 .eq-btn:focus-visible {
@@ -237,10 +243,12 @@
   position: relative;
   margin: 0;
   padding: clamp(36px, 6vw, 84px) max(4%, calc((100% - 1300px) / 2)) 0.06em;
-  font-size: clamp(2.5rem, 12.8vw, 12rem);
+  /* about 140px on a 1366px laptop (it was 175px), the full 192px at 1920px */
+  font-size: clamp(2.5rem, calc(9.39vw + 12px), 12rem);
   line-height: 0.92;
   letter-spacing: -0.03em;
   white-space: nowrap;
+  text-align: center; /* the whole phrase centred, with equal margins either side */
   color: #0f1014;
 }
 .eq-word em {
@@ -257,6 +265,10 @@
   .eq-contact {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     padding-left: 0;
+  }
+  .eq-intro {
+    grid-column: 1 / -1;
+    max-width: 32rem;
   }
   .eq-title {
     max-width: none;

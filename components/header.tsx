@@ -8,9 +8,11 @@ import { LiquidGlass } from "@/components/liquid-glass";
 import { STORY_PATH } from "@/config/story";
 import { mainNav } from "@/lib/navigation";
 
+// The header includes Home; the shared main navigation remains unchanged for the footer.
+const headerNav = [{ href: "/", label: "Home" }, ...mainNav] as const;
 // The links inside the pill, and the separate Contact pill (the last item) after it.
-const pillNav = mainNav.slice(0, -1);
-const contactNav = mainNav[mainNav.length - 1];
+const pillNav = headerNav.slice(0, -1);
+const contactNav = headerNav[headerNav.length - 1];
 
 type NavItem = { href: string; label: string };
 type Tone = "light" | "dark";
@@ -331,7 +333,7 @@ export function Header() {
       <div className={floating ? "absolute inset-x-0 top-0" : undefined}>
       {/* Desktop: logo, nav pill and Contact pill form ONE group, centred as a whole. Mobile: logo left, menu button right. The bar itself
           never catches clicks (it is transparent); only the logo, glass parts and menu do. */}
-      <div className="pointer-events-none mx-auto flex h-[4.5rem] max-w-[96rem] items-center justify-between px-5 sm:px-8 md:justify-center md:gap-5">
+      <div className="pointer-events-none mx-auto flex h-[4.5rem] max-w-[96rem] items-center justify-between px-5 sm:px-8 lg:justify-center lg:gap-5">
         <div ref={logoRef} className="pointer-events-auto shrink-0">
           <Link href="/" className="block rounded-sm" aria-label="ADINN Advertising Services Ltd., home">
             {/* Both versions are always loaded; the one that suits the backdrop is shown (an instant swap, no cross-fade). */}
@@ -356,7 +358,7 @@ export function Header() {
           </Link>
         </div>
 
-        <nav aria-label="Main" className="pointer-events-auto hidden items-center gap-5 md:flex">
+        <nav aria-label="Main" className="pointer-events-auto hidden items-center gap-5 lg:flex">
           <LiquidGlass ref={pillRef} tone={tones.pill} className="rounded-full px-3.5 py-[9px]">
             <ul className="flex items-center gap-2.5">
               {pillNav.map((item) => (
@@ -369,16 +371,16 @@ export function Header() {
           <LiquidGlass ref={contactRef} tone={tones.contact} className="rounded-full">
             {navLink(
               contactNav,
-              `inline-flex h-11 items-center px-6 text-[0.9375rem] ${ink[tones.contact]} ${contactCurrent[tones.contact]}`,
+              `button-pill ${ink[tones.contact]} ${contactCurrent[tones.contact]}`,
             )}
           </LiquidGlass>
         </nav>
 
-        <LiquidGlass ref={menuRef} tone={tones.menu} className="pointer-events-auto -mr-2 rounded-full md:hidden">
+        <LiquidGlass ref={menuRef} tone={tones.menu} className="pointer-events-auto -mr-2 rounded-full lg:hidden">
           <button
             ref={buttonRef}
             type="button"
-            className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full px-5 text-sm font-medium ${ink[tones.menu]}`}
+            className={`button-pill ${ink[tones.menu]}`}
             aria-expanded={open}
             aria-controls="mobile-menu"
             onClick={() => setOpenFor(open ? null : pathname)}
@@ -388,11 +390,11 @@ export function Header() {
         </LiquidGlass>
       </div>
 
-      <div id="mobile-menu" ref={panelRef} className={open ? "pointer-events-auto px-3 pb-3 sm:px-6 md:hidden" : "hidden"}>
+      <div id="mobile-menu" ref={panelRef} className={open ? "pointer-events-auto px-3 pb-3 sm:px-6 lg:hidden" : "hidden"}>
         <LiquidGlass tone={tones.menu} className="mx-auto max-w-[96rem] rounded-3xl p-3">
           <nav aria-label="Main (mobile)">
             <ul className="space-y-2">
-              {mainNav.map((item) => (
+              {headerNav.map((item) => (
                 <li key={item.href}>
                   {navLink(
                     item,

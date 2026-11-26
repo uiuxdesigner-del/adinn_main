@@ -170,22 +170,24 @@ export function CaseGallery({ cases }: { cases: CaseStudy[] }) {
               <>
                 <div
                   aria-live="polite"
-                  style={{ position: "absolute", left: 0, right: 0, bottom: 18, textAlign: "center", color: "#fff", pointerEvents: "none" }}
+                  className="gallery-film-actions"
+                  style={{ position: "absolute", left: 0, right: 0, textAlign: "center", color: "#fff", pointerEvents: "none" }}
                 >
                   <p style={{ margin: "0 0 6px", fontSize: "1.25rem", fontWeight: 600, letterSpacing: "-0.01em" }}>{c.client}</p>
                   <button
                     type="button"
+                    className="button-pill"
                     onClick={(e) => openFilm(c, e.currentTarget)}
-                    style={{ pointerEvents: "auto", color: "#fff", fontSize: 12, letterSpacing: "0.16em", textTransform: "uppercase", borderBottom: "1px solid #fff", padding: "6px 0" }}
+                    style={{ pointerEvents: "auto", color: "#fff", letterSpacing: "0.16em", textTransform: "uppercase", border: "1px solid #fff" }}
                   >
                     Watch film
                   </button>
                 </div>
                 <div style={{ position: "absolute", right: 16, bottom: 16, display: "flex", gap: 10 }}>
-                  <button type="button" onClick={() => ctl.current?.go(-1)} aria-label="Previous project" style={arrow}>
+                  <button type="button" className="button-icon" onClick={() => ctl.current?.go(-1)} aria-label="Previous project" style={arrow}>
                     <Chevron flip />
                   </button>
-                  <button type="button" onClick={() => ctl.current?.go(1)} aria-label="Next project" style={arrow}>
+                  <button type="button" className="button-icon" onClick={() => ctl.current?.go(1)} aria-label="Next project" style={arrow}>
                     <Chevron />
                   </button>
                 </div>
@@ -195,21 +197,25 @@ export function CaseGallery({ cases }: { cases: CaseStudy[] }) {
               <>
                 <button
                   type="button"
+                  className="button-pill"
                   onClick={() => ctl.current?.back()}
-                  style={{ position: "absolute", top: 96, left: 16, zIndex: 5, borderRadius: 999, padding: "8px 16px", fontSize: 12, letterSpacing: "0.12em", textTransform: "uppercase", background: "rgba(24,24,28,0.82)", color: "#fff" }}
+                  style={{ position: "absolute", top: 96, left: 16, zIndex: 5, letterSpacing: "0.12em", textTransform: "uppercase", background: "rgba(24,24,28,0.82)", color: "#fff" }}
                 >
                   <span aria-hidden="true">← </span>Back to gallery
                 </button>
                 <div
                   role="group"
+                  className="gallery-film-actions"
+                  data-focused=""
                   aria-label={`${cases[focused].client} details`}
-                  style={{ position: "absolute", left: 0, right: 0, bottom: 20, display: "grid", justifyItems: "center", gap: 8, padding: "0 16px", textAlign: "center", color: "#fff" }}
+                  style={{ position: "absolute", left: 0, right: 0, display: "grid", justifyItems: "center", gap: 8, padding: "0 16px", textAlign: "center", color: "#fff" }}
                 >
                   <p style={{ margin: 0, display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "4px 22px" }}>
                     <button
                       type="button"
+                      className="button-pill"
                       onClick={(e) => openFilm(cases[focused], e.currentTarget)}
-                      style={{ color: "#fff", fontSize: 12, letterSpacing: "0.16em", textTransform: "uppercase", borderBottom: "1px solid #fff", padding: "6px 0" }}
+                      style={{ color: "#fff", letterSpacing: "0.16em", textTransform: "uppercase", border: "1px solid #fff" }}
                     >
                       Watch film
                     </button>
@@ -251,12 +257,13 @@ export function CaseGallery({ cases }: { cases: CaseStudy[] }) {
                 <span style={{ display: "flex", gap: 18, flexWrap: "wrap" }}>
                   <button
                     type="button"
+                    className="button-pill"
                     onClick={(e) => {
                       setActive(i);
                       activeRef.current = i;
                       openFilm(k, e.currentTarget);
                     }}
-                    style={{ fontSize: 12, letterSpacing: "0.14em", textTransform: "uppercase", borderBottom: "1px solid #111", padding: "6px 0" }}
+                    style={{ letterSpacing: "0.14em", textTransform: "uppercase", border: "1px solid #111" }}
                   >
                     Watch film<span className="sr-only"> : {k.client}</span>
                   </button>
@@ -309,9 +316,10 @@ export function CaseGallery({ cases }: { cases: CaseStudy[] }) {
             )}
             <button
               type="button"
+              className="button-icon"
               onClick={() => dialog.current?.close()}
               aria-label="Close film"
-              style={{ position: "absolute", top: 10, right: 10, width: 36, height: 36, borderRadius: 999, background: "rgba(255,255,255,0.92)", color: "#111", fontSize: 18, lineHeight: 1 }}
+              style={{ position: "absolute", top: 10, right: 10, background: "rgba(255,255,255,0.92)", color: "#111", fontSize: 18, lineHeight: 1 }}
             >
               ×
             </button>
@@ -929,11 +937,6 @@ function makeTexture(
 }
 
 const arrow: CSSProperties = {
-  display: "grid",
-  placeItems: "center",
-  width: 38,
-  height: 38,
-  borderRadius: 999,
   background: "rgba(80,80,84,0.85)",
   color: "#fff",
   cursor: "pointer",

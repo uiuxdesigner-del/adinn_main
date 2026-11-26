@@ -16,7 +16,7 @@ import { gsap } from "@/lib/gsap";
  * they are nearly edge-on. The second copy is hidden from assistive technology and has nothing focusable.
  *
  * Motion runs on GSAP's ticker (the site's one animation-frame source) and only while the section is on screen and the tab is
- * visible. Automatic turning pauses on hover, focus, drag and the Pause control; reduced motion disables it and momentum.
+ * visible. Automatic turning pauses on hover, keyboard focus and drag; reduced motion disables it and momentum.
  * The photographs are illustrative: they do not show Adinn's staff, facilities or completed projects.
  */
 const panels = [
@@ -133,12 +133,19 @@ const START = 2; // "In-house production" starts in the centre
 
 type Geo = { w: number; h: number; step: number; r: number; persp: number; pxPerPanel: number; labelFade: [number, number] };
 
-/** Panel size and curvature for the gallery's width: a strong arc on desktop, gentler on narrow screens. */
-function geometry(width: number): Geo {
+/**
+ * Panel size and curvature for the gallery's width: a strong arc on desktop, gentler on narrow screens. The portrait cards
+ * are also kept to about half the window height, so on a laptop (e.g. 1366x768) the whole section fits on one screen;
+ * on large screens the width limit is the smaller one and nothing changes.
+ */
+function geometry(width: number, viewH = 1080): Geo {
   const wide = width >= 1024;
   const mid = width >= 640;
-  const w = wide ? Math.min(width * 0.25, 400) : mid ? width * 0.34 : width * 0.68;
-  const h = wide ? w * 1.25 : mid ? w * 1.3 : w * 1.3; // portrait cards
+  const ratio = wide ? 1.25 : 1.3; // portrait cards
+  const maxH = Math.max(320, viewH * 0.5);
+  const w0 = wide ? Math.min(width * 0.25, 400) : mid ? width * 0.34 : width * 0.68;
+  const w = Math.min(w0, maxH / ratio);
+  const h = w * ratio;
   const step = wide ? 24 : mid ? 23 : 21; // degrees between neighbouring panels (outer pair at about 48 degrees on desktop)
   const gap = w * 0.09;
   const r = (w + gap) / (2 * Math.sin(((step / 2) * Math.PI) / 180)); // neighbours sit one panel width (+ gap) apart
@@ -169,11 +176,8 @@ export function WhyTrust() {
     drag: null as null | { id: number; x0: number; y0: number; p0: number; active: boolean; samples: { t: number; x: number }[] },
     hover: false,
     focus: false,
-    paused: false,
     reduced: false,
   });
-  const [paused, setPaused] = useState(false);
-  const [reduced, setReduced] = useState(false);
   const [ready, setReady] = useState(false);
 
   const canvases = useRef<(HTMLCanvasElement | null)[]>([]);
@@ -232,7 +236,7 @@ export function WhyTrust() {
     const el = stage.current;
     if (!el) return;
     const fit = () => {
-      const g = geometry(el.clientWidth);
+      const g = geometry(el.clientWidth, window.innerHeight);
       geo.current = g;
       el.style.setProperty("--w", `${g.w}px`);
       el.style.setProperty("--h", `${g.h}px`);
@@ -244,7 +248,12 @@ export function WhyTrust() {
     setReady(true);
     const ro = new ResizeObserver(fit);
     ro.observe(el);
-    return () => ro.disconnect();
+    // the card height also follows the window height, which the stage's own size does not report
+    window.addEventListener("resize", fit);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", fit);
+    };
   }, [render, paintAll]);
 
   // Reduced motion: no automatic turning and no momentum.
@@ -253,7 +262,6 @@ export function WhyTrust() {
     const set = () => {
       st.current.reduced = mq.matches;
       if (mq.matches) st.current.v = 0;
-      setReduced(mq.matches);
     };
     set();
     mq.addEventListener("change", set);
@@ -276,7 +284,7 @@ export function WhyTrust() {
         }
         s.v = 0;
       } else {
-        const idle = s.hover || s.focus || s.paused || s.reduced;
+        const idle = s.hover || s.focus || s.reduced;
         const target = idle ? 0 : AUTO;
         // momentum (and pausing) eases towards the target speed: no jump and no direction snap
         s.v += (target - s.v) * (1 - Math.exp(-dt / (Math.abs(s.v) > AUTO * 2 ? 0.55 : 0.35)));
@@ -408,12 +416,6 @@ export function WhyTrust() {
     } else s.keyTarget = to;
   };
 
-  const togglePause = () => {
-    const next = !st.current.paused;
-    st.current.paused = next;
-    setPaused(next);
-  };
-
   return (
     <section aria-labelledby="why-heading" className="wt">
       <h2 id="why-heading" className="wt-heading">
@@ -509,21 +511,6 @@ export function WhyTrust() {
             })}
           </ul>
         </div>
-        {!reduced && (
-          <button type="button" className="wt-pause" onClick={togglePause}>
-            {paused ? (
-              <svg aria-hidden="true" viewBox="0 0 16 16" width="12" height="12">
-                <path d="M4.5 3v10l8-5z" fill="currentColor" />
-              </svg>
-            ) : (
-              <svg aria-hidden="true" viewBox="0 0 16 16" width="12" height="12">
-                <path d="M4.5 3h2.4v10H4.5zM9.1 3h2.4v10H9.1z" fill="currentColor" />
-              </svg>
-            )}
-            {paused ? "Play" : "Pause"}
-            <span className="sr-only"> the gallery</span>
-          </button>
-        )}
       </div>
       <div className="wt-foot">
         <Link href="/about" className="btn btn-primary wt-btn">

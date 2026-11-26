@@ -1,0 +1,86 @@
+/* Shared geometry for action buttons and CTA links. Section classes retain their colours and motion.
+   The root specificity keeps local section styles from overriding the shared sizing. */
+:root :is(.btn, .button-pill, .es-btn, .sx-btn, .sx-cta, .eq-btn, .ct-btn, .ft-top) {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  height: auto;
+  padding: 10px 22px;
+  border-radius: 9999px;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: center;
+  text-wrap: balance;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+:root :is(.btn, .button-pill, .es-btn, .sx-btn, .sx-cta, .eq-btn, .ct-btn, .ft-top) > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+/* Icon controls keep equal dimensions, including close and carousel buttons. */
+:root :is(.button-icon, .pc-btn, .sx-close) {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 9999px;
+  cursor: pointer;
+}
+
+:root :is(.btn, .button-pill, .es-btn, .sx-btn, .sx-cta, .eq-btn, .ct-btn, .ft-top, .button-icon, .pc-btn, .sx-close):focus-visible {
+  outline: 2px solid #111111;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px #ffffff;
+}
+
+:root :is(.btn, .button-pill, .es-btn, .sx-btn, .sx-cta, .eq-btn, .ct-btn, .ft-top, .button-icon, .pc-btn, .sx-close):is(:disabled, [aria-disabled="true"]) {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Retain section-specific hover colours; this also covers transparent controls. */
+:root :is(.button-pill, .button-icon, .ft-top):hover:not(:focus-visible):not(:disabled):not([aria-disabled="true"]) {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+/* Long labels can use two balanced lines on small phones while keeping a 48px target. */
+@media (max-width: 359.98px) {
+  :root :is(.btn, .button-pill, .es-btn, .sx-btn, .sx-cta, .eq-btn, .ct-btn, .ft-top) {
+    padding: 2px 20px;
+  }
+}
+
+.gallery-film-actions {
+  bottom: 18px;
+}
+
+.gallery-film-actions[data-focused] {
+  bottom: 20px;
+}
+
+/* Leave room for the bottom gallery controls beside the wider pill labels. */
+@media (max-width: 639.98px) {
+  .gallery-film-actions,
+  .gallery-film-actions[data-focused] {
+    bottom: 78px;
+  }
+}
+

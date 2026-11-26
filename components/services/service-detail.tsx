@@ -15,19 +15,20 @@ import { verticals } from "@/lib/verticals";
 /* One design system for all eight service pages, driven by lib/verticals.ts, lib/services.ts, lib/vertical-pages.ts,
    lib/service-copy.ts and lib/cases.ts. */
 
-const section = "py-10 md:py-16 lg:py-20";
+// Section spacing: 40px on phones, 56px on tablets and laptops (up to 1599px), the full 80px on large screens.
+const section = "py-10 md:py-14 min-[1600px]:py-20";
+const sectionBelow = "pb-10 md:pb-14 min-[1600px]:pb-20";
 const h2 = "text-[clamp(1.5rem,1.2rem+1.1vw,2.125rem)] font-medium leading-[1.2] text-ink";
 const kicker = "text-sm font-medium text-brand";
-const btnBase =
-  "inline-flex h-12 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-6 text-[15px] font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 md:text-base";
-const btnDark = `${btnBase} bg-ink text-white hover:bg-[#333] focus-visible:outline-ink`;
-const btnLight = `${btnBase} bg-white text-ink hover:bg-line focus-visible:outline-white`;
+// the site's shared button system (globals.css .btn)
+const btnDark = "btn btn-primary";
+const btnLight = "btn btn-inverse";
 
 const nameOf = (id: string) => verticals.find((v) => v.id === id)?.name ?? id;
 
-function Arrow({ className = "" }: { className?: string }) {
+function Arrow() {
   return (
-    <span aria-hidden="true" className={`leading-none ${className}`}>
+    <span aria-hidden="true" className="btn-arrow">
       →
     </span>
   );
@@ -38,7 +39,7 @@ function Hero({ id, children }: { id: VerticalId; children?: ReactNode }) {
   const d = serviceDetails.find((x) => x.id === id)!;
   const c = serviceCopy[id];
   return (
-    <Container className="pt-6 pb-10 md:pt-10 md:pb-14 lg:pb-16">
+    <Container className="pt-6 pb-10 md:pt-8 md:pb-12 min-[1600px]:pt-10 min-[1600px]:pb-16">
       <nav aria-label="Breadcrumb" className="text-sm text-ash">
         <ol className="flex flex-wrap items-center gap-x-2">
           <li>
@@ -55,7 +56,7 @@ function Hero({ id, children }: { id: VerticalId; children?: ReactNode }) {
       <div className="mt-6 grid items-center gap-8 md:mt-8 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-14">
         <div>
           <p className={kicker}>{v.name}</p>
-          <h1 className="mt-3 text-[clamp(1.875rem,1.4rem+1.9vw,3rem)] font-medium leading-[1.12] text-ink">
+          <h1 className="mt-3 text-[clamp(1.875rem,1.2rem+1.7vw,3rem)] font-medium leading-[1.12] text-ink">
             {d.showcase.hero}
           </h1>
           <p className="mt-4 max-w-[34rem] text-[clamp(1rem,0.95rem+0.3vw,1.125rem)] leading-relaxed text-ash">{c.intro}</p>
@@ -117,7 +118,7 @@ function Why({ id }: { id: VerticalId }) {
   const stats = page.evidence.filter((e) => e.value);
   const facts = page.evidence.filter((e) => !e.value);
   return (
-    <section aria-labelledby="why-heading" className="pb-10 md:pb-16 lg:pb-20">
+    <section aria-labelledby="why-heading" className={sectionBelow}>
       <Container>
         <div className="grid gap-8 rounded-2xl border border-line p-6 md:p-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-14">
           <div>
@@ -160,7 +161,7 @@ function Connected({ id }: { id: VerticalId }) {
   const items = d.connects.filter((x) => c.connected[x]);
   if (items.length === 0) return null;
   return (
-    <section aria-labelledby="connected-heading" className="pb-10 md:pb-16 lg:pb-20">
+    <section aria-labelledby="connected-heading" className={sectionBelow}>
       <Container>
         <h2 id="connected-heading" className={h2}>
           Works well with
@@ -194,7 +195,7 @@ function Connected({ id }: { id: VerticalId }) {
 function Work({ id, work }: { id: VerticalId; work: CaseStudy[] }) {
   if (work.length === 0) return null;
   return (
-    <section aria-labelledby="work-heading" className="pb-10 md:pb-16 lg:pb-20">
+    <section aria-labelledby="work-heading" className={sectionBelow}>
       <Container>
         <h2 id="work-heading" className={h2}>
           Related work
@@ -223,7 +224,7 @@ function Work({ id, work }: { id: VerticalId; work: CaseStudy[] }) {
                   <FilmDialog
                     src={c.video}
                     client={c.client}
-                    className="inline-flex h-11 cursor-pointer items-center rounded-lg border border-ink px-5 text-[15px] font-medium text-ink transition-colors duration-200 hover:bg-ink hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                    className="btn btn-secondary"
                   />
                 </div>
               </div>

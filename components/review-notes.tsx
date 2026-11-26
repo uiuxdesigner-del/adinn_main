@@ -23,7 +23,7 @@ export function ReviewNotesToggle() {
       type="button"
       aria-pressed={show}
       onClick={() => setShow(!show)}
-      className="text-note shrink-0 self-start rounded-full border border-ink bg-white px-4 py-2.5 font-medium transition-colors hover:bg-line"
+      className="btn btn-secondary shrink-0 self-start"
     >
       Show Review Notes <span aria-hidden="true">· {show ? "on" : "off"}</span>
     </button>

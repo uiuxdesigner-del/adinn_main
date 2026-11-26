@@ -1,0 +1,106 @@
+/* Homepage "What our clients say" (components/home/testimonials.tsx) and its carousel (prism-carousel.tsx).
+   Every class is prefixed .tm- or .pc-, so nothing here reaches the rest of the site. */
+
+.tm {
+  background: #0a0a0a;
+  color: #f2f2f2;
+  padding: clamp(40px, 4.5vw, 72px) 0 clamp(40px, 4.5vw, 72px);
+}
+.tm-heading {
+  margin: 0 0 clamp(16px, 2.4vw, 32px);
+  padding: 0 16px;
+  text-align: center;
+  font-size: clamp(1.75rem, 1.1rem + 1.8vw, 2.5rem);
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+}
+
+/* ---- carousel ---- */
+.pc {
+  position: relative;
+  outline: none;
+}
+.pc-canvas {
+  display: block;
+  width: 100%;
+  touch-action: pan-y; /* vertical page scrolling stays native on touch */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.pc-caption {
+  margin-top: 12px;
+  text-align: center;
+}
+.pc-title {
+  margin: 0;
+  font-weight: 600;
+  color: #ffffff;
+}
+.pc-sub {
+  margin: 2px 0 0;
+  font-size: 0.875rem;
+  color: #a6a6a6;
+}
+.pc-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 14px;
+}
+.pc-btn {
+  border: 0;
+  background: #222222;
+  color: #ffffff;
+  transition: background-color 0.2s ease;
+}
+.pc-btn:hover:not(:disabled):not([aria-disabled="true"]) {
+  background: #333333;
+}
+.pc-btn:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+}
+.pc-play {
+  margin-left: 4px;
+  background: transparent;
+  border: 1px solid #3a3a3a;
+}
+.pc-count {
+  min-width: 4.5em;
+  text-align: center;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: #a6a6a6;
+}
+
+/* ---- client name and short line (only when an approved testimonial exists) ---- */
+.tm-caption {
+  max-width: 34rem;
+  margin: 4px auto 0;
+  padding: 0 20px;
+  text-align: center;
+}
+.tm-name {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #ffffff;
+}
+.tm-quote {
+  margin: 4px 0 0;
+}
+.tm-quote p {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: #b5b5b5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pc-btn {
+    transition: none;
+  }
+}

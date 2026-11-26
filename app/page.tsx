@@ -8,6 +8,8 @@ import {
   WhyAdinn,
 } from "@/components/home/sections";
 import { ClientsShowcase } from "@/components/clients/clients-showcase";
+import { Testimonials } from "@/components/home/testimonials";
+import { BriefBanner } from "@/components/services/brief-banner";
 import { campaigns } from "@/lib/client-showcase";
 import { contact, social } from "@/config/site";
 import { SHOW_SERVICES_SECTION } from "@/lib/navigation";
@@ -54,6 +56,8 @@ export default function HomePage() {
       {SHOW_SERVICES_SECTION && <Services />}
       <WhyAdinn />
       <Cases />
+      <BriefBanner href="/contact#enquiry" />
+      <Testimonials />
       <FinalConversion />
     </>
   );

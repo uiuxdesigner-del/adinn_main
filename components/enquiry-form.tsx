@@ -11,6 +11,7 @@ import {
 } from "@/lib/enquiry";
 import { track } from "@/lib/track";
 import { verticals } from "@/lib/verticals";
+import { ContactSelect } from "@/components/contact-select";
 
 type Values = {
   name: string;
@@ -340,20 +341,20 @@ export function EnquiryForm({
             <label htmlFor="enquiry-interest" className={`${k}-label`}>
               Service <span className={`${k}-opt`}>(optional)</span>
             </label>
-            <div className="ct-selectwrap">
-              <select id="enquiry-interest" name="interest" value={interest} onChange={set("interest")} className="ct-field ct-select">
-                <option value="guidance">Not sure yet</option>
-                {/* an enquiry that arrived with a solution preselected keeps it, so its context is not lost */}
-                {interest.startsWith("solution:") && (
-                  <option value={interest}>{interestOptions.find((o) => o.value === interest)?.label ?? interest}</option>
-                )}
-                {verticals.map((v) => (
-                  <option key={v.id} value={`service:${v.id}`}>
-                    {v.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <ContactSelect
+              id="enquiry-interest"
+              name="interest"
+              value={interest}
+              onChange={(v) => setValues((prev) => ({ ...prev, interest: v }))}
+              options={[
+                { value: "guidance", label: "Not sure yet" },
+                // an enquiry that arrived with a solution preselected keeps it, so its context is not lost
+                ...(interest.startsWith("solution:")
+                  ? [{ value: interest, label: interestOptions.find((o) => o.value === interest)?.label ?? interest }]
+                  : []),
+                ...verticals.map((v) => ({ value: `service:${v.id}`, label: v.name })),
+              ]}
+            />
           </div>
         )}
 
