@@ -14,27 +14,31 @@ export const metadata: Metadata = {
 };
 
 const figures = [
-  { value: "550+", label: "Hoardings across South India" },
-  { value: "250+", label: "Mobile vans" },
-  { value: "150+", label: "LED display vehicles" },
+  { value: "550+", label: "Hoardings across South India", icon: "/icons/outdoor-billboard.svg" },
+  { value: "250+", label: "Mobile vans", icon: "/icons/mobile-van.svg" },
+  { value: "150+", label: "LED display vehicles", icon: "/icons/led-display-vehicle.svg" },
 ] as const;
 
 const capabilities = [
   {
     title: "Roadshows",
     text: "GPS-enabled, RTO-approved vehicles help teams follow deployment.",
+    icon: "/icons/roadshows.svg",
   },
   {
     title: "Events & Activations",
     text: "Creative, fabrication and trained on-ground teams work together.",
+    icon: "/icons/events-activations.svg",
   },
   {
     title: "Retail Fixtures",
     text: "Production machinery supports consistent fixtures and shop-in-shop units across locations.",
+    icon: "/icons/retail-fixtures.svg",
   },
   {
     title: "Wall Advertising",
     text: "Geo-tagged work and defined workflows help teams track delivery.",
+    icon: "/icons/wall-advertising.svg",
   },
 ] as const;
 
@@ -127,21 +131,42 @@ export default function AboutPage() {
             <dl className="ab-stats">
               {figures.map((figure) => (
                 <div key={figure.label} className="ab-stat" data-reveal-item>
-                  <dt>{figure.value}</dt>
-                  <dd>{figure.label}</dd>
+                  <Image
+                    src={figure.icon}
+                    alt=""
+                    width={64}
+                    height={64}
+                    className="ab-stat-icon"
+                  />
+                  <div>
+                    <dt>{figure.value}</dt>
+                    <dd>{figure.label}</dd>
+                  </div>
                 </div>
               ))}
             </dl>
             <p className="ab-source">Figures published by Adinn.</p>
           </Reveal>
 
-          <Reveal items="[data-reveal-item]">
+          <Reveal className="ab-capability-layout" items="[data-reveal-item]">
+            <div className="ab-capability-intro" data-reveal-item>
+              <h3>People, production and delivery.</h3>
+              <p>Specialist teams and practical systems support the work from production to the ground.</p>
+            </div>
             <ul className="ab-capabilities">
-              {capabilities.map((capability, index) => (
+              {capabilities.map((capability) => (
                 <li key={capability.title} data-reveal-item>
-                  <span className="ab-row-number" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
-                  <h3>{capability.title}</h3>
-                  <p>{capability.text}</p>
+                  <Image
+                    src={capability.icon}
+                    alt=""
+                    width={64}
+                    height={64}
+                    className="ab-capability-icon"
+                  />
+                  <div>
+                    <h3>{capability.title}</h3>
+                    <p>{capability.text}</p>
+                  </div>
                 </li>
               ))}
             </ul>
