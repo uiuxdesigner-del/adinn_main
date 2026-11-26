@@ -10,6 +10,7 @@ import {
   type EnquiryErrors,
 } from "@/lib/enquiry";
 import { track } from "@/lib/track";
+import { verticals } from "@/lib/verticals";
 
 type Values = {
   name: string;
@@ -58,8 +59,8 @@ export function EnquiryForm({
 }: {
   source?: string;
   submitLabel?: string;
-  /** "panel" is the compact layout used in the homepage enquiry panel (styles in components/home/enquiry-panel.css). */
-  variant?: "default" | "panel";
+  /** "panel" is the compact layout used in the homepage enquiry panel (styles in components/home/enquiry-panel.css); "contact" is the dark layout of the Contact page (components/enquiry-contact.css). */
+  variant?: "default" | "panel" | "contact";
 }) {
   const [values, setValues] = useState<Values>(empty);
   const [errors, setErrors] = useState<EnquiryErrors>({});
@@ -180,7 +181,7 @@ export function EnquiryForm({
         ref={resultRef}
         tabIndex={-1}
         role="status"
-        className={variant === "panel" ? "eq-sent" : "rounded-xl border border-ink p-6 outline-none"}
+        className={variant === "panel" ? "eq-sent" : variant === "contact" ? "ct-sent" : "rounded-xl border border-ink p-6 outline-none"}
       >
         <h3 className="text-h3">Thank you. We have received your enquiry.</h3>
         <p className="mt-2 text-ash">
@@ -188,7 +189,7 @@ export function EnquiryForm({
         </p>
         <button
           type="button"
-          className={variant === "panel" ? "eq-btn" : "btn btn-secondary mt-5"}
+          className={variant === "panel" ? "eq-btn" : variant === "contact" ? "ct-btn" : "btn btn-secondary mt-5"}
           onClick={() => {
             setValues(empty);
             setErrors({});
@@ -203,7 +204,8 @@ export function EnquiryForm({
     );
   }
 
-  if (variant === "panel") {
+  if (variant === "panel" || variant === "contact") {
+    const k = variant === "contact" ? "ct" : "eq";
     const req = (
       <>
         <span aria-hidden="true"> *</span>
@@ -212,20 +214,20 @@ export function EnquiryForm({
     );
     const err = (id: string, message?: string) =>
       message ? (
-        <p id={id} className="eq-error">
+        <p id={id} className={`${k}-error`}>
           Error: {message}
         </p>
       ) : null;
     return (
-      <form onSubmit={onSubmit} noValidate aria-busy={status === "sending"} className="eq-form">
+      <form onSubmit={onSubmit} noValidate aria-busy={status === "sending"} className={`${k}-form`}>
         {status === "failed" && failure && (
-          <div ref={resultRef} tabIndex={-1} role="alert" className="eq-alert">
+          <div ref={resultRef} tabIndex={-1} role="alert" className={`${k}-alert`}>
             <strong>Your enquiry has not been sent</strong>
             <p>{failure}</p>
           </div>
         )}
         {errorList.length > 0 && (
-          <div ref={summaryRef} tabIndex={-1} role="alert" className="eq-alert">
+          <div ref={summaryRef} tabIndex={-1} role="alert" className={`${k}-alert`}>
             <strong>Please fix the following</strong>
             <ul>
               {errorList.map(({ key: k, message }) => (
@@ -245,9 +247,9 @@ export function EnquiryForm({
           </div>
         )}
 
-        <div className="eq-row">
+        <div className={`${k}-row`}>
           <div>
-            <label htmlFor="enquiry-name" className="eq-label">
+            <label htmlFor="enquiry-name" className={`${k}-label`}>
               Name{req}
             </label>
             <input
@@ -263,13 +265,13 @@ export function EnquiryForm({
               aria-describedby={describe(errors.name && "enquiry-name-error")}
               value={values.name}
               onChange={set("name")}
-              className="eq-field"
+              className={`${k}-field`}
             />
             {err("enquiry-name-error", errors.name)}
           </div>
           <div>
-            <label htmlFor="enquiry-company" className="eq-label">
-              Company (optional)
+            <label htmlFor="enquiry-company" className={`${k}-label`}>
+              Company <span className={`${k}-opt`}>(optional)</span>
             </label>
             <input
               id="enquiry-company"
@@ -280,16 +282,16 @@ export function EnquiryForm({
               maxLength={LIMITS.company}
               value={values.company}
               onChange={set("company")}
-              className="eq-field"
+              className={`${k}-field`}
             />
           </div>
         </div>
 
-        <fieldset className="eq-set">
+        <fieldset className={`${k}-set`}>
           <legend className="sr-only">Contact details: an email, a phone number, or both (at least one is required)</legend>
-          <div className="eq-row">
+          <div className={`${k}-row`}>
             <div>
-              <label htmlFor="enquiry-email" className="eq-label">
+              <label htmlFor="enquiry-email" className={`${k}-label`}>
                 Email
               </label>
               <input
@@ -303,12 +305,12 @@ export function EnquiryForm({
                 aria-describedby={describe("enquiry-contact-help", errors.contact && "enquiry-contact-error", errors.email && "enquiry-email-error")}
                 value={values.email}
                 onChange={set("email")}
-                className="eq-field"
+                className={`${k}-field`}
               />
               {err("enquiry-email-error", errors.email)}
             </div>
             <div>
-              <label htmlFor="enquiry-phone" className="eq-label">
+              <label htmlFor="enquiry-phone" className={`${k}-label`}>
                 Phone
               </label>
               <input
@@ -322,19 +324,41 @@ export function EnquiryForm({
                 aria-describedby={describe("enquiry-contact-help", errors.contact && "enquiry-contact-error", errors.phone && "enquiry-phone-error")}
                 value={values.phone}
                 onChange={set("phone")}
-                className="eq-field"
+                className={`${k}-field`}
               />
               {err("enquiry-phone-error", errors.phone)}
             </div>
           </div>
-          <p id="enquiry-contact-help" className="eq-help">
+          <p id="enquiry-contact-help" className={`${k}-help`}>
             Email or phone is required.
           </p>
           {err("enquiry-contact-error", errors.contact)}
         </fieldset>
 
+        {variant === "contact" && (
+          <div>
+            <label htmlFor="enquiry-interest" className={`${k}-label`}>
+              Service <span className={`${k}-opt`}>(optional)</span>
+            </label>
+            <div className="ct-selectwrap">
+              <select id="enquiry-interest" name="interest" value={interest} onChange={set("interest")} className="ct-field ct-select">
+                <option value="guidance">Not sure yet</option>
+                {/* an enquiry that arrived with a solution preselected keeps it, so its context is not lost */}
+                {interest.startsWith("solution:") && (
+                  <option value={interest}>{interestOptions.find((o) => o.value === interest)?.label ?? interest}</option>
+                )}
+                {verticals.map((v) => (
+                  <option key={v.id} value={`service:${v.id}`}>
+                    {v.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        )}
+
         <div>
-          <label htmlFor="enquiry-requirement" className="eq-label">
+          <label htmlFor="enquiry-requirement" className={`${k}-label`}>
             Your requirement{req}
           </label>
           <textarea
@@ -349,7 +373,7 @@ export function EnquiryForm({
             aria-describedby={describe(errors.requirement && "enquiry-requirement-error")}
             value={values.requirement}
             onChange={set("requirement")}
-            className="eq-field eq-area"
+            className={`${k}-field ${k}-area`}
           />
           {err("enquiry-requirement-error", errors.requirement)}
         </div>
@@ -360,14 +384,14 @@ export function EnquiryForm({
           <input id="enquiry-website" name="website" type="text" tabIndex={-1} autoComplete="off" value={values.website} onChange={set("website")} />
         </div>
 
-        <p className="eq-help">
+        <p className={`${k}-help`}>
           Your details are only used to reply.{" "}
-          <Link href="/privacy" className="eq-link">
+          <Link href="/privacy" className={`${k}-link`}>
             Privacy notice
           </Link>
           .
         </p>
-        <button type="submit" className="eq-btn" disabled={status === "sending"}>
+        <button type="submit" className={`${k}-btn`} disabled={status === "sending"}>
           {status === "sending" ? (
             "Sending…"
           ) : (

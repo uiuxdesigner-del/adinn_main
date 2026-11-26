@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, PointerEvent } from "react";
-import { photos } from "@/lib/images";
 import { gsap } from "@/lib/gsap";
 
 /**
@@ -21,37 +20,33 @@ import { gsap } from "@/lib/gsap";
  * The photographs are illustrative: they do not show Adinn's staff, facilities or completed projects.
  */
 const panels = [
-  {
-    label: "24+ years of experience",
-    src: "/services/outdoor.webp",
-    alt: "Illustrative: a roadside billboard on its steel structure beside a wide city road",
-    pos: "80% 40%",
-  },
-  {
-    label: "Reach across cities and towns",
-    src: "/services/roadshows.webp",
-    alt: "Illustrative: a roadshow vehicle with a large LED screen, with a promoter talking to passers-by",
-    pos: "88% 55%",
-  },
-  {
-    label: "In-house production",
-    src: photos.printing.src,
-    alt: "An offset press hall with rolls of paper: printing is produced in-house",
-    pos: "38% 50%",
-  },
-  {
-    label: "Eight connected services",
-    src: "/trust/eight-services.webp",
-    alt: "Illustrative: eight scenes, one for each Adinn service: outdoor, roadshows, signage, events, fixtures, printing, wall painting and digital",
-    pos: "50% 50%",
-  },
-  {
-    label: "On-ground execution",
-    src: "/trust/installation-team.webp",
-    alt: "Illustrative: a team in hi-vis vests working on scaffolding against a building",
-    pos: "55% 45%",
-  },
+  { label: "24+ years of experience", text: "Experience across outdoor, events, retail and digital.", src: "/trust/card-1.webp", pos: "50% 50%" },
+  { label: "Reach across cities and towns", text: "Campaigns coordinated through teams in four cities.", src: "/trust/card-2.webp", pos: "50% 50%" },
+  { label: "In-house production", text: "Signage, fixtures, printing and event fabrication.", src: "/trust/card-3.webp", pos: "50% 50%" },
+  { label: "Eight connected services", text: "One brief, with the right services working together.", src: "/trust/card-4.webp", pos: "50% 50%" },
+  { label: "On-ground execution", text: "Teams to install, activate and record delivery.", src: "/trust/card-5.webp", pos: "50% 50%" },
 ];
+
+/** The content block of a card: heading and one supporting sentence, then the arrow in its own row at the bottom right. */
+function CardBody({ label, text }: { label: string; text: string }) {
+  return (
+    <>
+      <span className="wt-body">
+        <span className="wt-title">{label}</span>
+        <span className="wt-text">{text}</span>
+      </span>
+      <Arrow />
+    </>
+  );
+}
+
+function Arrow() {
+  return (
+    <svg className="wt-arrow" aria-hidden="true" viewBox="0 0 24 24" width="28" height="28">
+      <path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
 
 const CARD: CSSProperties = { position: "relative", height: "var(--h)", overflow: "visible", background: "none", borderRadius: 0 };
 
@@ -107,6 +102,13 @@ function paintCard(cv: HTMLCanvasElement, img: HTMLImageElement, pos: string, g:
     const sc = scaleAt(ox + 0.5);
     ctx.drawImage(img, cx + u * cw - sw / 2, cy, sw, ch, ox, (H * (1 - sc)) / 2, 1.5, H * sc);
   }
+  // a soft dark gradient up from the bottom edge keeps the white title readable (painted into the same bitmap as the photograph)
+  const gb = ctx.createLinearGradient(0, H * 0.3, 0, H);
+  gb.addColorStop(0, "rgba(0,0,0,0)");
+  gb.addColorStop(0.5, "rgba(0,0,0,0.28)");
+  gb.addColorStop(1, "rgba(0,0,0,0.68)");
+  ctx.fillStyle = gb;
+  ctx.fillRect(0, 0, W, H);
   const gr = ctx.createLinearGradient(0, 0, W, 0); // a little shade at the sides, so the surface reads as gently wrapped
   gr.addColorStop(0, "rgba(0,0,0,0.12)");
   gr.addColorStop(0.3, "rgba(0,0,0,0)");
@@ -123,7 +125,7 @@ const N = panels.length;
 const COPIES = 2;
 const ARC = 0.6; // how far round a cylinder each card wraps (radians): a gentle wrap, flat in the middle
 const TAPER = 0.025; // the card is very slightly shorter at its sides: enough to feel curved, never an arch
-const CORNER = 14; // card corner radius in CSS px: fixed, drawn into the bitmap so it never changes while the card moves
+const CORNER = 20; // card corner radius in CSS px: fixed, drawn into the bitmap so it never changes while the card moves
 const TOTAL = N * COPIES;
 const AUTO = N / 52; // panels per second: one full cycle of five in about 52 s
 const MAX_V = 7; // panels per second: the fastest a fling may turn the cylinder
@@ -135,8 +137,8 @@ type Geo = { w: number; h: number; step: number; r: number; persp: number; pxPer
 function geometry(width: number): Geo {
   const wide = width >= 1024;
   const mid = width >= 640;
-  const w = wide ? Math.min(width * 0.25, 400) : mid ? width * 0.34 : width * 0.62;
-  const h = wide ? w * 0.84 : mid ? w * 0.86 : w * 1.02;
+  const w = wide ? Math.min(width * 0.25, 400) : mid ? width * 0.34 : width * 0.68;
+  const h = wide ? w * 1.25 : mid ? w * 1.3 : w * 1.3; // portrait cards
   const step = wide ? 24 : mid ? 23 : 21; // degrees between neighbouring panels (outer pair at about 48 degrees on desktop)
   const gap = w * 0.09;
   const r = (w + gap) / (2 * Math.sin(((step / 2) * Math.PI) / 180)); // neighbours sit one panel width (+ gap) apart
@@ -157,7 +159,8 @@ const wrap = (s: number) => {
 export function WhyTrust() {
   const stage = useRef<HTMLDivElement>(null);
   const items = useRef<(HTMLLIElement | null)[]>([]);
-  const labels = useRef<(HTMLParagraphElement | null)[]>([]);
+  const labels = useRef<(HTMLElement | null)[]>([]);
+  const dragged = useRef(false); // true once a gesture has turned the gallery, so the click that ends it never follows a card link
   const geo = useRef<Geo>(G0);
   const st = useRef({
     p: START,
@@ -217,7 +220,7 @@ export function WhyTrust() {
       el.style.zIndex = String(100 - Math.round(a * 10));
       const lb = labels.current[i];
       if (lb) {
-        lb.style.transform = `rotateY(${(-deg).toFixed(3)}deg)`; // labels turn back to face the viewer
+        // the title and arrow are part of the card (they turn with it); they fade out only far out, where a card is nearly edge-on
         const [f0, f1] = g.labelFade;
         lb.style.opacity = (a <= f0 ? 1 : a >= f1 ? 0 : 1 - (a - f0) / (f1 - f0)).toFixed(3);
       }
@@ -311,6 +314,8 @@ export function WhyTrust() {
     s.drag.p0 = s.p;
     s.keyTarget = null;
     s.v = 0;
+    dragged.current = true;
+    e.currentTarget.style.cursor = ""; // the grabbing cursor (from data-drag) takes over
     e.currentTarget.setPointerCapture(e.pointerId);
     e.currentTarget.dataset.drag = "";
   };
@@ -318,20 +323,46 @@ export function WhyTrust() {
     if (e.button !== 0) return;
     const s = st.current;
     s.drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, p0: s.p, active: false, samples: [{ t: e.timeStamp, x: e.clientX }] };
-    if (e.pointerType === "mouse") begin(e);
+    dragged.current = false;
+    // A press is not captured until the pointer has really moved (mouse: a few px, touch: a clear horizontal gesture), so a plain
+    // click or tap still reaches the card's link.
+  };
+  /**
+   * The cards sit in a 3D ring, and the browser's hit test only reaches part of each turned card, so a click or hover on the
+   * rest of it would land on the ring and not on the card's link. This finds the card under the pointer from where it is drawn.
+   */
+  const cardAt = (x: number, y: number): HTMLElement | null => {
+    const stageEl = stage.current;
+    if (!stageEl) return null;
+    const mid = stageEl.getBoundingClientRect().left + stageEl.clientWidth / 2;
+    let best: HTMLElement | null = null;
+    let bestD = Infinity;
+    for (const el of labels.current) {
+      if (!el || (el.closest(".wt-item") as HTMLElement | null)?.style.visibility === "hidden") continue;
+      const b = el.getBoundingClientRect();
+      if (x < b.left || x > b.right || y < b.top || y > b.bottom) continue;
+      const d = Math.abs(b.left + b.width / 2 - mid); // the card nearest the centre is the one in front
+      if (d < bestD) {
+        bestD = d;
+        best = el;
+      }
+    }
+    return best;
   };
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     const s = st.current;
     const d = s.drag;
+    if (e.pointerType === "mouse" && !d?.active) e.currentTarget.style.cursor = cardAt(e.clientX, e.clientY) ? "pointer" : "";
     if (!d || d.id !== e.pointerId) return;
     if (!d.active) {
       const dx = Math.abs(e.clientX - d.x0);
       const dy = Math.abs(e.clientY - d.y0);
-      if (dy > 8 && dy > dx) {
+      const mouse = e.pointerType === "mouse";
+      if (!mouse && dy > 8 && dy > dx) {
         s.drag = null; // a vertical gesture: leave it to the page
         return;
       }
-      if (dx > 8 && dx > dy * 1.2) begin(e);
+      if (mouse ? dx > 4 : dx > 8 && dx > dy * 1.2) begin(e);
       else return;
     }
     s.p = d.p0 - (e.clientX - d.x0) / geo.current.pxPerPanel; // direct 1:1 with the pointer
@@ -414,6 +445,13 @@ export function WhyTrust() {
           onPointerLeave={(e) => {
             if (e.pointerType === "mouse") st.current.hover = false;
           }}
+          onClick={(e) => {
+            // a click the browser sent to the ring (not to a card's link): follow the link of the card drawn under the pointer
+            if (dragged.current || (e.target as Element).closest("a")) return;
+            const hit = cardAt(e.clientX, e.clientY);
+            const link = hit instanceof HTMLAnchorElement ? hit : stage.current?.querySelector<HTMLAnchorElement>("a.wt-link");
+            if (hit && link) link.click();
+          }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={(e) => end(e, false)}
@@ -433,22 +471,39 @@ export function WhyTrust() {
                   className="wt-item"
                   aria-hidden={clone ? true : undefined}
                 >
-                  <div className="wt-card" style={CARD} role={clone ? undefined : "img"} aria-label={clone ? undefined : p.alt}>
+                  <div className="wt-card" style={CARD}>
                     <canvas
                       ref={(el) => {
                         canvases.current[i] = el;
                       }}
+                      aria-hidden="true"
                       style={{ display: "block", width: "100%", height: "100%" }}
                     />
+                    {clone ? (
+                      <div
+                        ref={(el) => {
+                          labels.current[i] = el;
+                        }}
+                        className="wt-link"
+                      >
+                        <CardBody label={p.label} text={p.text} />
+                      </div>
+                    ) : (
+                      <Link
+                        href="/about"
+                        draggable={false}
+                        onClick={(e) => {
+                          if (dragged.current) e.preventDefault(); // never follow the link at the end of a drag
+                        }}
+                        ref={(el) => {
+                          labels.current[i] = el;
+                        }}
+                        className="wt-link"
+                      >
+                        <CardBody label={p.label} text={p.text} />
+                      </Link>
+                    )}
                   </div>
-                  <p
-                    ref={(el) => {
-                      labels.current[i] = el;
-                    }}
-                    className="wt-label"
-                  >
-                    {p.label}
-                  </p>
                 </li>
               );
             })}

@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
-import { ContactOptions } from "@/components/contact-options";
+import { whatsappHref } from "@/components/contact-options";
+import { TrackedAnchor } from "@/components/cta-link";
 import { EnquiryForm } from "@/components/enquiry-form";
-import { HeroIntro } from "@/components/motion/reveal";
-import { ReviewNote } from "@/components/review-notes";
-import { VerticalDirectory } from "@/components/vertical-links";
-import { Container, PendingPanel } from "@/components/ui";
+import { Container } from "@/components/ui";
 import { contact } from "@/config/site";
-import { safeHttpUrl, safeMailto, safeTel } from "@/lib/links";
+import { safeMailto, safeTel } from "@/lib/links";
+import "@/components/enquiry-contact.css";
 
 export const metadata: Metadata = {
   title: "Contact Adinn",
@@ -17,132 +16,63 @@ export const metadata: Metadata = {
 export default function ContactPage() {
   const email = safeMailto(contact.email);
   const phone = safeTel(contact.phone);
-  const directions = safeHttpUrl(contact.directionsUrl);
-  const hasOffices = contact.offices.length > 0;
-  const anyDetail = hasOffices || email || phone || directions;
+  const wa = whatsappHref();
+  // "Madurai · Chennai" / "Bangalore · Coimbatore": the configured offices, two to a line
+  const names = contact.offices.map((o) => o.name);
+  const officeLines = Array.from({ length: Math.ceil(names.length / 2) }, (_, i) => names.slice(i * 2, i * 2 + 2).join(" · "));
 
   return (
-    <Container className="pt-6 pb-10 md:pt-10 md:pb-14">
-      <ReviewNote
-        purpose="Two routes: go straight to a vertical, or send a general enquiry."
-        needed={[
-          "Office addresses, phone, email and directions. A decision on where enquiries are delivered.",
-        ]}
-        awaiting={["Privacy wording. The form is a simulation and sends nothing."]}
-      />
-      <div className="grid gap-x-16 gap-y-12 lg:grid-cols-[1fr_1.1fr]">
-        <HeroIntro className="lg:col-start-1 lg:row-start-1">
-          <h1 className="text-h1">Have a brief? Let’s talk it through.</h1>
-          <p className="prose-width mt-4 text-ash">
-            If you know which service you need, go straight to that
-            vertical’s website. If you are not sure, tell us what you have in
-            mind and we’ll help you find the right team.
-          </p>
-          <div className="mt-6 rounded-xl bg-line p-5">
-            <h2 className="text-h3">Useful to include</h2>
-            <ul className="mt-2 list-disc space-y-1 pl-5 text-ash">
-              <li>What you want the campaign to achieve.</li>
-              <li>Where and when it needs to happen.</li>
-              <li>Whether you already have artwork or brand guidelines.</li>
-              <li>Anything the team should know, such as budget or deadlines.</li>
-            </ul>
-            <p className="text-note mt-3 text-ash">
-              None of this is required. A short description is enough to start.
-            </p>
-          </div>
-        </HeroIntro>
+    <div className="ct">
+      <Container className="ct-wrap">
+        <h1 className="ct-h1">Let’s talk.</h1>
+        <p className="ct-lead">Tell us what you need. We’ll help you find the right team.</p>
 
-        <section
-          aria-labelledby="vertical-route-heading"
-          className="lg:col-start-1 lg:row-start-2"
-        >
-          <h2 id="vertical-route-heading" className="text-h2">
-            I know the vertical I need
-          </h2>
-          <div className="mt-5">
-            <VerticalDirectory />
-          </div>
-        </section>
+        <div className="ct-grid">
+          <section id="enquiry" aria-label="Send an enquiry" className="scroll-mt-24">
+            <EnquiryForm variant="contact" />
+          </section>
 
-        <section
-          id="enquiry"
-          aria-labelledby="enquiry-heading"
-          className="rounded-2xl border border-line p-6 md:p-8 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:self-start"
-        >
-          <h2 id="enquiry-heading" className="text-h2">
-            Tell us about your project
-          </h2>
-          <div className="mt-5">
-            <EnquiryForm />
-          </div>
-        </section>
-
-        <section
-          aria-labelledby="details-heading"
-          className="lg:col-start-1 lg:row-start-3"
-        >
-          <h2 id="details-heading" className="text-h2">
-            Contact details
-          </h2>
-          <ContactOptions className="mt-5" />
-          <div className="mt-5">
-            {anyDetail ? (
-              <dl className="space-y-4">
-                {hasOffices && (
-                  <div>
-                    <dt className="font-medium">Offices</dt>
-                    <dd className="mt-1 space-y-2 text-ash">
-                      {contact.offices.map((o) => (
-                        <p key={o.name}>
-                          <span className="font-medium text-ink">{o.name}</span>
-                          <br />
-                          {o.address}
-                        </p>
-                      ))}
-                    </dd>
-                  </div>
-                )}
-                {phone && (
-                  <div>
-                    <dt className="font-medium">Phone</dt>
-                    <dd>
-                      <a href={phone} className="link">
+          <aside aria-label="Contact details" className="ct-side">
+            {(phone || email || wa) && (
+              <section aria-labelledby="ct-contact-heading">
+                <h2 id="ct-contact-heading">Contact</h2>
+                <ul>
+                  {phone && (
+                    <li>
+                      <TrackedAnchor event="phone_click" label="phone" href={phone}>
                         {contact.phone}
-                      </a>
-                    </dd>
-                  </div>
-                )}
-                {email && (
-                  <div>
-                    <dt className="font-medium">Email</dt>
-                    <dd>
-                      <a href={email} className="link">
+                      </TrackedAnchor>
+                    </li>
+                  )}
+                  {email && (
+                    <li>
+                      <TrackedAnchor event="email_click" label="email" href={email}>
                         {contact.email}
-                      </a>
-                    </dd>
-                  </div>
-                )}
-                {directions && (
-                  <div>
-                    <dt className="font-medium">Directions</dt>
-                    <dd>
-                      <a href={directions} className="link">
-                        Get directions
-                        <span className="sr-only"> (external website)</span>
-                      </a>
-                    </dd>
-                  </div>
-                )}
-              </dl>
-            ) : (
-              <PendingPanel title="To be added">
-                Office addresses, phone number, email and directions will
-                appear here once they have been verified.
-              </PendingPanel>
+                      </TrackedAnchor>
+                    </li>
+                  )}
+                  {wa && (
+                    <li>
+                      <TrackedAnchor event="whatsapp_click" label="whatsapp" href={wa} target="_blank" rel="noopener noreferrer" className="ct-wa">
+                        WhatsApp us <span aria-hidden="true">↗</span>
+                        <span className="sr-only"> (opens in a new tab)</span>
+                      </TrackedAnchor>
+                    </li>
+                  )}
+                </ul>
+              </section>
             )}
-          </div>
-        </section>
-      </div>
-    </Container>
+            {officeLines.length > 0 && (
+              <section aria-labelledby="ct-offices-heading">
+                <h2 id="ct-offices-heading">Our offices</h2>
+                {officeLines.map((line) => (
+                  <p key={line}>{line}</p>
+                ))}
+              </section>
+            )}
+          </aside>
+        </div>
+      </Container>
+    </div>
   );
 }

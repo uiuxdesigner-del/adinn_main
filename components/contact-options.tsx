@@ -2,14 +2,18 @@ import { TrackedAnchor } from "@/components/cta-link";
 import { contact } from "@/config/site";
 import { safeMailto, safeTel } from "@/lib/links";
 
+/** The WhatsApp chat link, or null when no valid number is configured. */
+export function whatsappHref(): string | null {
+  return contact.whatsapp && /^\d{8,15}$/.test(contact.whatsapp)
+    ? `https://wa.me/${contact.whatsapp}?text=${encodeURIComponent("Hello Adinn, I would like to discuss a marketing requirement.")}`
+    : null;
+}
+
 /** Phone, WhatsApp and email actions. Each renders only when its detail is configured. */
 export function ContactOptions({ className = "" }: { className?: string }) {
   const tel = safeTel(contact.phone);
   const mail = safeMailto(contact.email);
-  const wa =
-    contact.whatsapp && /^\d{8,15}$/.test(contact.whatsapp)
-      ? `https://wa.me/${contact.whatsapp}?text=${encodeURIComponent("Hello Adinn, I would like to discuss a marketing requirement.")}`
-      : null;
+  const wa = whatsappHref();
   if (!tel && !mail && !wa) return null;
   return (
     <ul className={`flex flex-wrap gap-3 ${className}`}>

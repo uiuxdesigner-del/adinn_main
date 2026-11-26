@@ -6,7 +6,7 @@ import { EnquiryPanel } from "./enquiry-panel";
 import { Container } from "@/components/ui";
 import { cases } from "@/lib/cases";
 import { clients } from "@/lib/clients";
-import { ENQUIRY_HREF, enquiryHref } from "@/lib/navigation";
+import { enquiryHref } from "@/lib/navigation";
 import { SolutionCards } from "@/components/home/solution-cards";
 import { WhyTrust } from "@/components/home/why-trust";
 import { serviceDetails } from "@/lib/services";
@@ -29,36 +29,12 @@ function Heading({ id, title, children }: { id: string; title: string; children?
 
 export function Hero() {
   return (
+    // Placeholder: this spot is reserved for the future 3D isometric hero.
     <section aria-labelledby="hero-heading">
-      <Container className="grid items-center gap-10 pt-8 pb-12 md:pt-14 md:pb-16 lg:grid-cols-[1.05fr_1fr] lg:gap-14">
-        <div>
-          <span aria-hidden="true" className="mb-5 block h-1 w-12 bg-brand" />
-          <h1 id="hero-heading" className="text-display">
-            Your business goals. Our integrated marketing solutions.
-          </h1>
-          <p className="prose-width mt-5 text-ash">
-            From outdoor visibility and roadshows to retail branding and digital campaigns, Adinn brings the
-            right services together under one brief and one team.
-          </p>
-          <div className="mt-8">
-            <CtaLink href={ENQUIRY_HREF} label="hero_discuss_project" className="btn btn-primary">
-              Discuss Your Project
-              <span aria-hidden="true" className="btn-arrow">→</span>
-            </CtaLink>
-          </div>
-        </div>
-        <figure>
-          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-line">
-            <Image
-              src="/story/roadshow-1200.webp"
-              alt="An Adinn LED roadshow vehicle on a city street"
-              fill
-              priority
-              sizes="(min-width: 1024px) 560px, 100vw"
-              className="object-cover"
-            />
-          </div>
-        </figure>
+      <Container className="py-14 md:py-20">
+        <h1 id="hero-heading" className="text-[1.125rem] font-normal text-ash">
+          3D isometric experience coming here.
+        </h1>
       </Container>
     </section>
   );
@@ -110,8 +86,7 @@ export function StoryIntro() {
   return (
     <Container className="pt-12 pb-6 md:pt-16">
       <Heading id="field-heading" title="Experience the capabilities">
-        Scroll through Adinn’s services at work: a roadshow vehicle, an outdoor hoarding and a retail
-        store. You can skip the story at any time.
+        A roadshow vehicle, an outdoor hoarding and a retail store.
       </Heading>
     </Container>
   );

@@ -8,9 +8,9 @@ import { LiquidGlass } from "@/components/liquid-glass";
 import { STORY_PATH } from "@/config/story";
 import { mainNav } from "@/lib/navigation";
 
-// The four links inside the pill, and the separate Contact pill after it.
-const pillNav = mainNav.slice(0, 4);
-const contactNav = mainNav[4];
+// The links inside the pill, and the separate Contact pill (the last item) after it.
+const pillNav = mainNav.slice(0, -1);
+const contactNav = mainNav[mainNav.length - 1];
 
 type NavItem = { href: string; label: string };
 type Tone = "light" | "dark";
@@ -309,7 +309,7 @@ export function Header() {
 
   const logoDark = tones.logo === "dark";
 
-  // The full-screen scroll stories (on the Services page, config/story.ts STORY_PATH) pin themselves below the header, using its
+  // The full-screen scroll stories (on the Explore Adinn page, config/story.ts STORY_PATH) pin themselves below the header, using its
   // measured height, so an in-flow header leaves a plain page-coloured strip above them. On that page (and on the homepage, as
   // before) the header therefore takes no layout height (the stories measure 0 and run to the top of the screen, behind the
   // glass), and an invisible spacer keeps the top spacing unchanged. Every other page keeps the normal in-flow header.

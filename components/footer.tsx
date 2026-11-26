@@ -3,7 +3,6 @@ import Link from "next/link";
 import { BackToTop } from "@/components/footer-back-to-top";
 import { FooterReveal } from "@/components/footer-reveal";
 import { FooterYear } from "@/components/footer-year";
-import { ReviewNotesToggle } from "@/components/review-notes";
 import { contact, social } from "@/config/site";
 import { photos } from "@/lib/images";
 import { safeHttpUrl, safeMailto, safeTel } from "@/lib/links";
@@ -131,7 +130,6 @@ export function Footer() {
         </div>
 
         <div className="ft-meta">
-          <p>Internal review prototype. Content is draft until approved.</p>
           <details>
             <summary>Photo credits</summary>
             <p>Photographs elsewhere on the site are illustrative and are not Adinn projects. Via Wikimedia Commons:</p>
@@ -143,7 +141,6 @@ export function Footer() {
               ))}
             </ul>
           </details>
-          <ReviewNotesToggle />
         </div>
       </div>
     </footer>

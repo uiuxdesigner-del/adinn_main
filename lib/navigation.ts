@@ -6,7 +6,7 @@ export const SHOW_SERVICES_SECTION = false;
 export const SERVICES_HREF = SHOW_SERVICES_SECTION ? "/#services" : "/verticals";
 
 export const mainNav = [
-  { href: "/#solutions", label: "Solutions" },
+  { href: "/explore", label: "Explore Adinn" },
   { href: SERVICES_HREF, label: "Services" },
   { href: "/work", label: "Our Work" },
   { href: "/about", label: "About Adinn" },

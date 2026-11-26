@@ -2491,8 +2491,8 @@ body:has(header[data-float]) .vs[data-live] .vs-skip {
 }
 .wt-stage {
   position: relative;
-  /* panel + gap + label (two lines) + room for the nearer edges of turned panels */
-  height: calc(var(--h) * 1.08 + 5.25rem);
+  /* panel + room for the nearer edges of turned panels */
+  height: calc(var(--h) * 1.08 + 1.5rem);
   overflow: hidden; /* the cylinder never widens the page */
   perspective: var(--persp);
   perspective-origin: 50% 40%;
@@ -2557,15 +2557,55 @@ body:has(header[data-float]) .vs[data-live] .vs-skip {
   background-repeat: no-repeat;
   pointer-events: none;
 }
-.wt-label {
-  margin: 0.875rem auto 0;
-  max-width: min(11.25rem, calc(var(--w) * 0.78)); /* narrower than the panel spacing, so the labels of turned neighbours never touch */
-  text-align: center;
-  font-size: 1rem;
-  line-height: 1.35;
-  font-weight: 500;
-  text-wrap: balance;
+/* the whole card is one link: a content block (heading and one sentence) in the lower part, the arrow in its own row at the
+   bottom right, all inside the card */
+.wt-link {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: clamp(1.5rem, 1.3rem + 0.5vw, 1.75rem);
+  border-radius: 20px;
+  color: #ffffff;
+  text-decoration: none;
+  cursor: pointer;
   backface-visibility: hidden;
+}
+.wt-link:focus-visible {
+  outline: 3px solid #111111;
+  outline-offset: 3px;
+}
+.wt-stage[data-drag] .wt-link {
+  cursor: grabbing;
+}
+.wt-body {
+  display: block;
+}
+.wt-title {
+  display: block;
+  font-size: clamp(1.75rem, 1.45rem + 0.6vw, 2rem);
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.wt-text {
+  display: block;
+  margin-top: 0.625rem;
+  font-size: clamp(0.9375rem, 0.9rem + 0.15vw, 1rem);
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.9);
+  text-wrap: pretty;
+}
+.wt-arrow {
+  flex: none;
+  align-self: flex-end;
+  margin-top: 1rem;
+  transition: transform 0.3s ease;
+}
+.wt-link:hover .wt-arrow {
+  transform: translateX(4px);
 }
 /* the one discreet Pause / Play control */
 .wt-pause {
@@ -2621,9 +2661,6 @@ body:has(header[data-float]) .vs[data-live] .vs-skip {
   .wt-gallery {
     margin-top: 2.5rem;
   }
-  .wt-label {
-    font-size: 1.0625rem;
-  }
 }
 @media (min-width: 1024px) {
   .wt-heading {
@@ -2632,7 +2669,11 @@ body:has(header[data-float]) .vs[data-live] .vs-skip {
 }
 @media (prefers-reduced-motion: reduce) {
   .wt-btn svg,
+  .wt-arrow,
   .wt-pause {
     transition: none;
+  }
+  .wt-link:hover .wt-arrow {
+    transform: none;
   }
 }

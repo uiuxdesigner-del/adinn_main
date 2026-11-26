@@ -1,0 +1,286 @@
+/* Contact page (/contact): dark layout. Every class is prefixed .ct- so nothing here reaches the rest of the site. */
+
+.ct {
+  background: #0e0809;
+  color: #f6f1ea;
+}
+.ct-wrap {
+  padding-top: clamp(40px, 6vw, 88px);
+  padding-bottom: clamp(56px, 7vw, 104px);
+}
+.ct-h1 {
+  margin: 0;
+  font-size: clamp(3rem, 1.8rem + 5.4vw, 6rem);
+  line-height: 1;
+  font-weight: 400;
+  letter-spacing: -0.035em;
+  color: #f6f1ea;
+}
+.ct-lead {
+  margin: clamp(10px, 1.2vw, 16px) 0 0;
+  max-width: 40rem;
+  font-size: clamp(1rem, 0.94rem + 0.4vw, 1.25rem);
+  line-height: 1.4;
+  color: #b9b3ad;
+}
+.ct-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+  gap: clamp(40px, 6vw, 96px);
+  margin-top: clamp(40px, 5vw, 72px);
+}
+
+/* ---- form ---- */
+.ct-form {
+  display: grid;
+  gap: 28px;
+}
+.ct-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 28px clamp(24px, 4vw, 44px);
+}
+.ct-set {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.ct-label {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 1rem;
+  line-height: 1.4;
+  font-weight: 600;
+  color: #f6f1ea;
+}
+.ct-label span[aria-hidden="true"] {
+  color: #ff6b73;
+}
+.ct-opt {
+  font-weight: 400;
+  color: #cfc9c2;
+}
+.ct-field {
+  display: block;
+  width: 100%;
+  padding: 10px 0 12px;
+  border: 0;
+  border-bottom: 1px solid rgba(246, 241, 234, 0.55);
+  border-radius: 0;
+  background: transparent;
+  color: #f6f1ea;
+  font: inherit;
+  font-size: 1.0625rem;
+  line-height: 1.4;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.ct-field::placeholder {
+  color: #a39b94;
+}
+.ct-field:hover {
+  border-bottom-color: #f6f1ea;
+}
+.ct-field:focus {
+  outline: 2px solid #f6f1ea;
+  outline-offset: 4px;
+  border-bottom-color: #f6f1ea;
+}
+.ct-field[aria-invalid="true"] {
+  border-bottom-color: #ff9aa0;
+}
+.ct-area {
+  min-height: 120px;
+  resize: vertical;
+  line-height: 1.5;
+}
+.ct-selectwrap {
+  position: relative;
+}
+.ct-select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 40px;
+  cursor: pointer;
+  color-scheme: dark;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f6f1ea' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 4px center;
+  background-size: 20px 20px;
+}
+.ct-select option {
+  background: #1b1315;
+  color: #f6f1ea;
+}
+.ct-help {
+  margin: 12px 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  color: #b9b3ad;
+}
+.ct-form > .ct-help {
+  margin: 0;
+}
+.ct-link {
+  font-weight: 500;
+  color: #f6f1ea;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ct-link:hover {
+  text-decoration-thickness: 2px;
+}
+.ct-error {
+  margin: 8px 0 0;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: #ff9aa0;
+}
+.ct-alert {
+  padding: 14px 18px;
+  border: 1px solid #ff9aa0;
+  border-radius: 12px;
+  font-size: 0.9375rem;
+  color: #f6f1ea;
+  outline: none;
+}
+.ct-alert p,
+.ct-alert ul {
+  margin: 6px 0 0;
+}
+.ct-alert ul {
+  padding-left: 1.1em;
+}
+.ct-alert a {
+  color: #ffb9bd;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ct-sent {
+  padding: 4px 0;
+  outline: none;
+}
+.ct-sent h3 {
+  margin: 0;
+  font-size: clamp(1.375rem, 1.2rem + 0.6vw, 1.75rem);
+  font-weight: 500;
+  color: #f6f1ea;
+}
+.ct-sent p {
+  margin: 10px 0 22px;
+  color: #b9b3ad;
+}
+
+/* the privacy sentence sits directly above the button, 18px apart */
+.ct-form > .ct-help + .ct-btn {
+  margin-top: -10px;
+}
+.ct-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  justify-self: start;
+  height: 48px;
+  padding: 0 28px;
+  border: 0;
+  border-radius: 999px;
+  background: #f4efe9;
+  color: #14100f;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+.ct-btn:hover:not(:disabled) {
+  background: #ffffff;
+}
+.ct-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.ct-btn:focus-visible {
+  outline: 2px solid #f6f1ea;
+  outline-offset: 3px;
+}
+.ct-btn:disabled {
+  opacity: 0.65;
+  cursor: progress;
+}
+
+/* ---- contact details ---- */
+.ct-side {
+  display: grid;
+  align-content: start;
+  gap: 48px;
+}
+.ct-side h2 {
+  margin: 0 0 18px;
+  font-size: clamp(1.375rem, 1.2rem + 0.5vw, 1.625rem);
+  line-height: 1.2;
+  font-weight: 500;
+  color: #f6f1ea;
+}
+.ct-side ul {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ct-side a {
+  color: #f6f1ea;
+  font-size: 1.125rem;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.ct-side a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.ct-side a:focus-visible {
+  outline: 2px solid #f6f1ea;
+  outline-offset: 4px;
+}
+.ct-wa {
+  display: inline-block;
+  padding-bottom: 2px;
+  border-bottom: 1px solid #f6f1ea;
+}
+.ct-wa:hover {
+  text-decoration: none !important;
+  border-bottom-width: 2px;
+}
+.ct-side p {
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  color: #b9b3ad;
+}
+.ct-side p + p {
+  margin-top: 10px;
+}
+
+@media (max-width: 1023.98px) {
+  .ct-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ct-side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 32px;
+  }
+}
+@media (max-width: 639.98px) {
+  .ct-row {
+    grid-template-columns: 1fr;
+  }
+  .ct-side {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ct-field,
+  .ct-btn {
+    transition: none;
+  }
+}
