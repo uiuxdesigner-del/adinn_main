@@ -138,16 +138,6 @@ export function Cases() {
       <h2 id="cases-heading" className="sr-only">
         Our work. Drag to explore. Select a project to watch.
       </h2>
-      <div className="pointer-events-none absolute inset-x-0 bottom-6 z-10">
-        <Container>
-          <CtaLink href="/work" label="cases_view_all" className="btn btn-inverse pointer-events-auto">
-            See all work
-            <span aria-hidden="true" className="btn-arrow">
-              →
-            </span>
-          </CtaLink>
-        </Container>
-      </div>
       <div className="flex flex-1 flex-col">
         <CaseGallery cases={cases} />
       </div>

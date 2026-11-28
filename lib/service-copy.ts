@@ -142,7 +142,7 @@ export const serviceCopy: Record<VerticalId, ServiceCopy> = {
       roadshows: "Carry the route into smaller towns.",
       outdoor: "Keep the message visible between major sites.",
     },
-    banner: { title: "Planning wall advertising?", text: "Tell us which areas you want to reach." },
+    banner: { title: "Planning a wall advertising campaign?", text: "Tell us the locations you want to cover. We’ll help you plan the work." },
   },
   digital: {
     intro: "Search, performance marketing, content and websites, planned to stay in step with what people see outdoors and at events.",

@@ -10,13 +10,13 @@ export function CaseFilm({ src, client }: { src: string; client: string }) {
     return (
       <button
         type="button"
-        className="btn btn-secondary"
+        className="btn btn-inverse"
         onClick={() => {
           setOn(true);
           track("case_film_play", { client });
         }}
       >
-        Watch the {client} film
+        Watch film<span className="sr-only"> for {client}</span>
       </button>
     );
   }

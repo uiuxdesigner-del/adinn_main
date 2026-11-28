@@ -6,7 +6,17 @@ import { GlassTileBackground } from "@/components/services/glass-tile-background
  * "Have a brief?" banner for the Services page: full width, edge to edge. The text and button are plain HTML above an
  * animated glass-tile background; the content keeps the site's usual side padding (Container).
  */
-export function BriefBanner({ href }: { href: string }) {
+export function BriefBanner({
+  href,
+  title = "Have a brief?",
+  text = "Tell us what you need.",
+  buttonLabel = "Discuss Your Project",
+}: {
+  href: string;
+  title?: string;
+  text?: string;
+  buttonLabel?: string;
+}) {
   return (
     <section
       aria-labelledby="brief-heading"
@@ -24,16 +34,16 @@ export function BriefBanner({ href }: { href: string }) {
             id="brief-heading"
             className="text-[clamp(2rem,0.6rem+3.6vw,4rem)] font-medium leading-[1.05] text-white"
           >
-            Have a brief?
+            {title}
           </h2>
           <p className="mt-4 text-[clamp(1.125rem,1.05rem+0.35vw,1.25rem)] leading-snug text-[#d9dce2]">
-            Tell us what you need.
+            {text}
           </p>
           <Link
             href={href}
             className="btn btn-inverse mt-6"
           >
-            Discuss Your Project
+            {buttonLabel}
             <span aria-hidden="true" className="btn-arrow">
               →
             </span>

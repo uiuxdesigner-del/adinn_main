@@ -69,18 +69,143 @@
 }
 
 .gallery-film-actions {
-  bottom: 18px;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 96px;
+  padding: 0 16px;
+  text-align: center;
+  pointer-events: none;
 }
 
-.gallery-film-actions[data-focused] {
-  bottom: 20px;
+.gallery-active-title {
+  color: #fff;
+  margin: 0 0 12px;
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* The completed close-up uses the full asset and the same mounted action row in normal flow. */
+#work:has(#work-stage[data-selected]) {
+  min-height: 0;
+}
+
+#work-stage[data-selected] {
+  --selected-width: var(--selected-fit-width, min(calc((min(100%, 1360px) - 80px) * 0.7), calc(max(180px, 100svh - 288px) * var(--project-aspect))));
+  display: flex;
+  flex-direction: column;
+  background: #e9e9e5;
+  cursor: default !important;
+}
+
+#work-stage[data-selected] .gallery-film-actions {
+  position: relative;
+  inset: auto;
+  width: var(--selected-width);
+  padding: 0;
+  margin: 14px auto 40px;
+  text-align: left;
+}
+
+#work-stage[data-selected] .gallery-active-title {
+  margin: 0;
+  color: #26262a;
+  font-size: clamp(1.5rem, 2.5vw, 2rem);
+  line-height: 1.2;
+}
+
+#work-stage[data-selected] .gallery-action-row {
+  margin-top: 24px;
+}
+
+.gallery-selected-media {
+  position: relative;
+  width: var(--selected-width);
+  margin: 112px auto 0;
+}
+
+.gallery-selected-picture {
+  position: relative;
+  display: block;
+  container-type: size;
+  width: 100%;
+  aspect-ratio: var(--project-aspect);
+  padding: 0;
+  border: 0;
+  background: #d9d9d4;
+  cursor: pointer;
+  transform-origin: top left;
+}
+
+.gallery-selected-picture:focus-visible {
+  outline: 2px solid #18181c;
+  outline-offset: 5px;
+}
+
+.gallery-selected-photo {
+  object-fit: cover;
+}
+
+.gallery-selected-mark {
+  position: absolute;
+  left: 5cqh;
+  bottom: 5cqh;
+  height: 15cqh;
+  width: min(28cqw, calc(15cqh * var(--logo-ratio) + 3.4375cqw));
+  padding: 1.015625cqw 1.5625cqw;
+  border-radius: 0.9375cqw;
+  background: #fff;
+  pointer-events: none;
+}
+
+.gallery-selected-mark > span {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#work-stage .gallery-selected-close {
+  position: absolute;
+  top: -48px;
+  right: 0;
+  background: #d5d5d3;
+  color: #111;
+}
+
+@media (max-width: 767.98px) {
+  #work-stage[data-selected] {
+    --selected-width: var(--selected-fit-width, calc(100% - 32px));
+  }
+}
+
+.gallery-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+:root #work-stage .gallery-action-row .button-pill {
+  pointer-events: auto;
+  flex: 0 1 auto;
+  width: fit-content;
+  min-height: 44px;
+  height: 44px;
+  padding: 8px 15px;
+  border: 1px solid #b8b8bc;
+  border-radius: 9999px;
+  background: #fff;
+  color: #18181c;
+  font-size: 14px;
+  box-shadow: none !important;
 }
 
 /* Leave room for the bottom gallery controls beside the wider pill labels. */
 @media (max-width: 639.98px) {
-  .gallery-film-actions,
-  .gallery-film-actions[data-focused] {
-    bottom: 78px;
+  .gallery-film-actions {
+    bottom: 128px;
   }
 }
 

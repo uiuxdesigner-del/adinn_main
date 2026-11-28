@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { CtaLink } from "@/components/cta-link";
+import { BriefBanner } from "@/components/services/brief-banner";
 import { FilmDialog } from "@/components/services/film-dialog";
 import { Container } from "@/components/ui";
 import type { VerticalId } from "@/config/site";
@@ -22,7 +23,6 @@ const h2 = "text-[clamp(1.5rem,1.2rem+1.1vw,2.125rem)] font-medium leading-[1.2]
 const kicker = "text-sm font-medium text-brand";
 // the site's shared button system (globals.css .btn)
 const btnDark = "btn btn-primary";
-const btnLight = "btn btn-inverse";
 
 const nameOf = (id: string) => verticals.find((v) => v.id === id)?.name ?? id;
 
@@ -249,25 +249,15 @@ function Work({ id, work }: { id: VerticalId; work: CaseStudy[] }) {
 function Enquiry({ id }: { id: VerticalId }) {
   const c = serviceCopy[id];
   return (
-    <section aria-labelledby="enquiry-heading" className="pb-10 md:pb-14">
-      <Container>
-        <div className="flex flex-col gap-6 rounded-2xl bg-ink px-6 py-9 md:flex-row md:items-center md:justify-between md:gap-10 md:px-12 md:py-12">
-          <div>
-            <h2
-              id="enquiry-heading"
-              className="text-[clamp(1.5rem,1.2rem+1.3vw,2.25rem)] font-medium leading-[1.15] text-white"
-            >
-              {c.banner.title}
-            </h2>
-            <p className="mt-2 text-base text-[#d9dce2]">{c.banner.text}</p>
-          </div>
-          <CtaLink href={enquiryHref(`service:${id}`)} label={`vertical_${id}_banner`} className={`${btnLight} self-start md:self-auto`}>
-            {c.cta}
-            <Arrow />
-          </CtaLink>
-        </div>
-      </Container>
-    </section>
+    // Together with the preceding section's bottom padding: 40px mobile, 72px desktop, 80px large screens.
+    <div className="md:pt-4 min-[1600px]:pt-0">
+      <BriefBanner
+        href={enquiryHref(`service:${id}`)}
+        title={c.banner.title}
+        text={c.banner.text}
+        buttonLabel={c.cta}
+      />
+    </div>
   );
 }
 

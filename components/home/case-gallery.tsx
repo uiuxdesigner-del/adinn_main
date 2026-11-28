@@ -2,12 +2,13 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { lockScroll } from "@/lib/scroll-lock";
 import { ENQUIRY_HREF } from "@/lib/navigation";
 import { track } from "@/lib/track";
 import type { CaseStudy } from "@/lib/cases";
+import { CtaLink } from "@/components/cta-link";
 
 /**
  * "Our work": a curved gallery room. The camera is fixed at eye level inside a round, warm-white wall (an inward-facing
@@ -20,6 +21,7 @@ import type { CaseStudy } from "@/lib/cases";
  */
 
 type Three = typeof import("three");
+type DetailMedia = { src: string; width: number; height: number };
 
 // start fetching the 3D library as soon as this file loads, so the room is ready by the time the section is reached
 if (typeof window !== "undefined") void import("three");
@@ -46,6 +48,12 @@ export function CaseGallery({ cases }: { cases: CaseStudy[] }) {
   const unlock = useRef<((restore?: boolean) => void) | null>(null);
   const opener = useRef<HTMLElement | null>(null);
   const activeRef = useRef(0);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const detailPicture = useRef<HTMLButtonElement>(null);
+  const gallerySize = useRef({ width: 0, height: 0 });
+  const galleryOpener = useRef<HTMLElement | null>(null);
+  const closing = useRef(false);
+  const [detailMedia, setDetailMedia] = useState<DetailMedia[]>([]);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [active, setActive] = useState(0);
@@ -84,7 +92,18 @@ export function CaseGallery({ cases }: { cases: CaseStudy[] }) {
             }
           },
           open: (i) => openFilm(cases[i], box),
-          focus: (i) => setFocused(i),
+          select: () => {
+            gallerySize.current = { width: host.clientWidth, height: host.clientHeight };
+            galleryOpener.current = document.activeElement as HTMLElement | null;
+          },
+          media: setDetailMedia,
+          size: (width, height) => { gallerySize.current = { width, height }; },
+          focus: (i) => { if (i !== null) closing.current = false; setFocused(i); },
+          returned: () => {
+            closing.current = false;
+            const target = galleryOpener.current;
+            (target?.isConnected ? target : stage.current)?.focus({ preventScroll: true });
+          },
           fail: () => setFailed(true),
         });
         if (disposed) {
@@ -109,6 +128,17 @@ export function CaseGallery({ cases }: { cases: CaseStudy[] }) {
     ctl.current?.pause(film !== null);
   }, [film, ready]);
 
+  useLayoutEffect(() => {
+    if (focused === null) return;
+    closeButton.current?.focus({ preventScroll: true });
+  }, [focused]);
+
+  const closeProject = () => {
+    if (closing.current) return;
+    closing.current = true;
+    ctl.current?.back();
+  };
+
   // film dialog
   useEffect(() => {
     const d = dialog.current;
@@ -131,9 +161,10 @@ export function CaseGallery({ cases }: { cases: CaseStudy[] }) {
       <div
         ref={stage}
         id="work-stage"
+        data-selected={focused !== null ? "" : undefined}
         role={showList ? undefined : "region"}
         aria-roledescription={showList ? undefined : "carousel"}
-        aria-label={showList ? undefined : "Client work. Drag, or use the left and right arrow keys, to walk round the gallery."}
+        aria-label={showList ? undefined : focused !== null ? `${cases[focused].client}. Select the project image or press Enter to watch its film. Escape returns to the gallery.` : "Client work. Drag, or use the left and right arrow keys, to walk round the gallery."}
         tabIndex={showList ? undefined : 0}
         onKeyDown={(e) => {
           if (showList) return;
@@ -145,14 +176,16 @@ export function CaseGallery({ cases }: { cases: CaseStudy[] }) {
             ctl.current?.go(1);
           } else if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) {
             e.preventDefault();
-            ctl.current?.focusFront();
+            if (focused !== null) openFilm(cases[focused], e.currentTarget);
+            else ctl.current?.focusFront();
           } else if (e.key === "Escape") {
-            ctl.current?.back();
+            if (focused !== null) closeProject();
+            else ctl.current?.back();
           }
         }}
         style={{
           position: "relative",
-          overflow: "hidden",
+          overflow: focused !== null ? "visible" : "hidden",
           borderRadius: 0,
           background: showList ? "#f4f4f1" : "#e9e9e5",
           flex: showList ? undefined : 1,
@@ -161,28 +194,38 @@ export function CaseGallery({ cases }: { cases: CaseStudy[] }) {
           touchAction: showList ? undefined : "pan-y",
           cursor: showList ? undefined : "grab",
           userSelect: "none",
-        }}
+          "--project-aspect": focused !== null && detailMedia[focused] ? detailMedia[focused].width / detailMedia[focused].height : 1,
+        } as CSSProperties}
       >
         {!showList && (
           <>
-            <div ref={view} style={{ position: "absolute", inset: 0 }} />
+            <div ref={view} style={{ position: "absolute", inset: 0, visibility: focused !== null ? "hidden" : "visible", width: focused !== null ? gallerySize.current.width : undefined, height: focused !== null ? gallerySize.current.height : undefined }} />
+            {ready && focused !== null && detailMedia[focused] && (
+              <div className="gallery-selected-media">
+                <button ref={detailPicture} type="button" className="gallery-selected-picture" aria-label={`Watch ${cases[focused].client} film`} onClick={(e) => openFilm(cases[focused], e.currentTarget)}>
+                  <Image src={detailMedia[focused].src} alt={cases[focused].client} fill unoptimized sizes="(max-width: 767px) 100vw, 70vw" className="gallery-selected-photo" />
+                  {cases[focused].logo && (
+                    <span aria-hidden="true" className="gallery-selected-mark" style={{ "--logo-ratio": cases[focused].logo.w / cases[focused].logo.h } as CSSProperties}>
+                      <span><Image src={`/clients/${cases[focused].logo.file}.webp`} alt="" fill unoptimized sizes="180px" className="object-contain" /></span>
+                    </span>
+                  )}
+                </button>
+                <button ref={closeButton} type="button" className="button-icon gallery-selected-close" aria-label="Close project and return to gallery" onClick={closeProject}>
+                  <svg aria-hidden="true" viewBox="0 0 20 20" width="20" height="20"><path d="m5 5 10 10M15 5 5 15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>
+                </button>
+              </div>
+            )}
+            {ready && (
+              <div aria-live="polite" className="gallery-film-actions">
+                <p className="gallery-active-title">{focused !== null ? cases[focused].client : c.client}</p>
+                <div className="gallery-action-row" role="group" aria-label="Project actions">
+                  <Link href={ENQUIRY_HREF} className="button-pill">Discuss a similar project</Link>
+                  <CtaLink href="/work" label="cases_view_all" className="button-pill">See all work</CtaLink>
+                </div>
+              </div>
+            )}
             {ready && focused === null && (
               <>
-                <div
-                  aria-live="polite"
-                  className="gallery-film-actions"
-                  style={{ position: "absolute", left: 0, right: 0, textAlign: "center", color: "#fff", pointerEvents: "none" }}
-                >
-                  <p style={{ margin: "0 0 6px", fontSize: "1.25rem", fontWeight: 600, letterSpacing: "-0.01em" }}>{c.client}</p>
-                  <button
-                    type="button"
-                    className="button-pill"
-                    onClick={(e) => openFilm(c, e.currentTarget)}
-                    style={{ pointerEvents: "auto", color: "#fff", letterSpacing: "0.16em", textTransform: "uppercase", border: "1px solid #fff" }}
-                  >
-                    Watch film
-                  </button>
-                </div>
                 <div style={{ position: "absolute", right: 16, bottom: 16, display: "flex", gap: 10 }}>
                   <button type="button" className="button-icon" onClick={() => ctl.current?.go(-1)} aria-label="Previous project" style={arrow}>
                     <Chevron flip />
@@ -190,39 +233,6 @@ export function CaseGallery({ cases }: { cases: CaseStudy[] }) {
                   <button type="button" className="button-icon" onClick={() => ctl.current?.go(1)} aria-label="Next project" style={arrow}>
                     <Chevron />
                   </button>
-                </div>
-              </>
-            )}
-            {ready && focused !== null && (
-              <>
-                <button
-                  type="button"
-                  className="button-pill"
-                  onClick={() => ctl.current?.back()}
-                  style={{ position: "absolute", top: 96, left: 16, zIndex: 5, letterSpacing: "0.12em", textTransform: "uppercase", background: "rgba(24,24,28,0.82)", color: "#fff" }}
-                >
-                  <span aria-hidden="true">← </span>Back to gallery
-                </button>
-                <div
-                  role="group"
-                  className="gallery-film-actions"
-                  data-focused=""
-                  aria-label={`${cases[focused].client} details`}
-                  style={{ position: "absolute", left: 0, right: 0, display: "grid", justifyItems: "center", gap: 8, padding: "0 16px", textAlign: "center", color: "#fff" }}
-                >
-                  <p style={{ margin: 0, display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "4px 22px" }}>
-                    <button
-                      type="button"
-                      className="button-pill"
-                      onClick={(e) => openFilm(cases[focused], e.currentTarget)}
-                      style={{ color: "#fff", letterSpacing: "0.16em", textTransform: "uppercase", border: "1px solid #fff" }}
-                    >
-                      Watch film
-                    </button>
-                    <Link href={ENQUIRY_HREF} style={{ color: "#fff", fontSize: 12, letterSpacing: "0.16em", textTransform: "uppercase", borderBottom: "1px solid rgba(255,255,255,0.55)", padding: "6px 0" }}>
-                      Discuss a similar project
-                    </Link>
-                  </p>
                 </div>
               </>
             )}
@@ -332,7 +342,16 @@ export function CaseGallery({ cases }: { cases: CaseStudy[] }) {
 
 /* ------------------------------------------------------------------ the scene */
 
-type Hooks = { active: (caseIndex: number) => void; open: (caseIndex: number) => void; focus: (caseIndex: number | null) => void; fail: () => void };
+type Hooks = {
+  active: (caseIndex: number) => void;
+  open: (caseIndex: number) => void;
+  select: () => void;
+  size: (width: number, height: number) => void;
+  returned: () => void;
+  media: (items: DetailMedia[]) => void;
+  focus: (caseIndex: number | null) => void;
+  fail: () => void;
+};
 
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -386,6 +405,7 @@ async function buildRoom(THREE: Three, host: HTMLElement, box: HTMLElement, case
   scene.add(room);
 
   const wallH = TOP - FLOOR;
+  const walls: InstanceType<Three["Mesh"]>[] = [];
   const shade = (geo: InstanceType<Three["BufferGeometry"]>, floorColours: boolean) => {
     const pos = geo.attributes.position as InstanceType<Three["BufferAttribute"]>;
     const col = new Float32Array(pos.count * 3);
@@ -410,7 +430,9 @@ async function buildRoom(THREE: Three, host: HTMLElement, box: HTMLElement, case
     const g = own(new THREE.CylinderGeometry(r, r, wallH, 200, 20, true));
     g.translate(0, (TOP + FLOOR) / 2, 0);
     shade(g, false);
-    room.add(new THREE.Mesh(g, own(new THREE.MeshBasicMaterial({ vertexColors: true, side }))));
+    const wall = new THREE.Mesh(g, own(new THREE.MeshBasicMaterial({ vertexColors: true, side })));
+    walls.push(wall);
+    room.add(wall);
   }
   const floorGeo = own(new THREE.RingGeometry(RI - 0.01, RO + 0.01, 200, 8));
   shade(floorGeo, true);
@@ -460,37 +482,33 @@ async function buildRoom(THREE: Three, host: HTMLElement, box: HTMLElement, case
   // campaign posters: only used when a real poster file is listed for the case (see lib/cases.ts)
   const posters = await Promise.all(cases.map((c) => (c.poster ? loadImage(c.poster.src).catch(() => null) : Promise.resolve(null))));
 
+  const paintPoster = (g: CanvasRenderingContext2D, idx: number, cw: number, ch: number) => {
+    const poster = posters[idx], logo = logos[idx];
+    g.fillStyle = "#d9d9d4";
+    g.fillRect(0, 0, cw, ch);
+    if (poster) {
+      const scale = Math.max(cw / poster.naturalWidth, ch / poster.naturalHeight);
+      const dw = poster.naturalWidth * scale, dh = poster.naturalHeight * scale;
+      g.drawImage(poster, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
+    }
+    if (logo) {
+      const bh = ch * 0.15;
+      const bw = Math.min(cw * 0.28, bh * logo.naturalWidth / logo.naturalHeight + 44);
+      const x = ch * 0.05, y = ch - bh - ch * 0.05;
+      g.fillStyle = "#fff";
+      g.beginPath(); g.roundRect(x, y, bw, bh, 12); g.fill();
+      const scale = Math.min((bw - 40) / logo.naturalWidth, (bh - 26) / logo.naturalHeight);
+      g.drawImage(logo, x + (bw - logo.naturalWidth * scale) / 2, y + (bh - logo.naturalHeight * scale) / 2, logo.naturalWidth * scale, logo.naturalHeight * scale);
+    }
+  };
+
   // one film card per client, drawn once and hung on both walls: the poster (its own proportions) with a caption underneath
   const marks = cases.map((c, i) => {
     const poster = posters[i];
-    const logo = logos[i];
     const aspect = poster ? Math.min(1.75, Math.max(1.15, poster.naturalWidth / poster.naturalHeight)) : 4 / 3;
     const cw = 1280;
     const ch = Math.round(cw / aspect);
-    const tex = own(makeTexture(THREE, cw, ch, (g) => {
-      g.fillStyle = "#d9d9d4";
-      g.fillRect(0, 0, cw, ch);
-      if (poster) {
-        // fill the card without stretching: scale to cover, centred
-        const k = Math.max(cw / poster.naturalWidth, ch / poster.naturalHeight);
-        const dw = poster.naturalWidth * k;
-        const dh = poster.naturalHeight * k;
-        g.drawImage(poster, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
-      }
-      if (logo) {
-        // the client's logo as a small identifier in the corner
-        const bh = ch * 0.15;
-        const bw = Math.min(cw * 0.28, (bh * logo.naturalWidth) / logo.naturalHeight + 44);
-        const x = ch * 0.05;
-        const y = ch - bh - ch * 0.05;
-        g.fillStyle = "#fff";
-        g.beginPath();
-        g.roundRect(x, y, bw, bh, 12);
-        g.fill();
-        const k = Math.min((bw - 40) / logo.naturalWidth, (bh - 26) / logo.naturalHeight);
-        g.drawImage(logo, x + (bw - logo.naturalWidth * k) / 2, y + (bh - logo.naturalHeight * k) / 2, logo.naturalWidth * k, logo.naturalHeight * k);
-      }
-    }, false, maxAniso));
+    const tex = own(makeTexture(THREE, cw, ch, (g) => paintPoster(g, i, cw, ch), false, maxAniso));
     const cap = own(makeTexture(THREE, 760, 200, (g) => {
       g.textAlign = "left";
       g.textBaseline = "alphabetic";
@@ -505,8 +523,18 @@ async function buildRoom(THREE: Three, host: HTMLElement, box: HTMLElement, case
     }, true, maxAniso));
     return { aspect, tex, cap };
   });
-  const outerGroup: InstanceType<Three["Group"]>[] = [];
-  const dim: { fw: number; fh: number }[] = [];
+  type Exhibit = {
+    mesh: InstanceType<Three["Mesh"]>; slot: number; idx: number; inner: boolean;
+    fw: number; fh: number; aspect: number; original: Float32Array; shape: number;
+    map: InstanceType<Three["Texture"]>; canvas?: HTMLCanvasElement; texture?: InstanceType<Three["CanvasTexture"]>;
+  };
+  const exhibits = new Map<InstanceType<Three["Mesh"]>, Exhibit>();
+  const outerImages: InstanceType<Three["Mesh"]>[] = [];
+  hooks.media(cases.map((c, i) => ({
+    src: posters[i] && c.poster ? c.poster.src : (marks[i].tex.image as HTMLCanvasElement).toDataURL(),
+    width: posters[i]?.naturalWidth ?? 1280,
+    height: posters[i]?.naturalHeight ?? Math.round(1280 / marks[i].aspect),
+  })));
 
   const hang = (parent: InstanceType<Three["Group"]>, idx: number, slotIdx: number, inner: boolean) => {
     const m = marks[idx];
@@ -520,7 +548,7 @@ async function buildRoom(THREE: Three, host: HTMLElement, box: HTMLElement, case
     }
     const side = inner ? THREE.FrontSide : THREE.BackSide;
     const mat = (map: InstanceType<Three["Texture"]>, extra: object = {}) =>
-      own(new THREE.MeshBasicMaterial({ map: prep(map.clone(), inner), transparent: true, depthWrite: false, side, ...extra }));
+      own(new THREE.MeshBasicMaterial({ map: own(prep(map.clone(), inner)), transparent: true, depthWrite: false, side, ...extra }));
     const glow = piece(fw + 1.5, fh + 1.9, inner, 0.012, mat(glowTex, { opacity: 0.95 }), HANG_Y + 0.05);
     glow.renderOrder = 1;
     parent.add(glow);
@@ -529,9 +557,14 @@ async function buildRoom(THREE: Three, host: HTMLElement, box: HTMLElement, case
     logo.userData.slot = slotIdx;
     parent.add(logo);
     hits.push(logo);
+    exhibits.set(logo, {
+      mesh: logo, slot: slotIdx, idx, inner, fw, fh,
+      aspect: posters[idx] ? posters[idx]!.naturalWidth / posters[idx]!.naturalHeight : m.aspect,
+      original: new Float32Array(logo.geometry.attributes.position.array), shape: 0,
+      map: (logo.material as InstanceType<Three["MeshBasicMaterial"]>).map!,
+    });
     if (!inner) {
-      outerGroup[slotIdx] = parent;
-      dim[slotIdx] = { fw, fh };
+      outerImages[slotIdx] = logo;
     }
     const capH = fw * (200 / 760);
     const cap = piece(fw, capH, inner, 0.034, mat(m.cap), HANG_Y - fh / 2 - 0.08 - capH / 2);
@@ -552,223 +585,332 @@ async function buildRoom(THREE: Three, host: HTMLElement, box: HTMLElement, case
 
   host.appendChild(canvas);
 
-  /* ---- motion: one angle, theta (ring.rotation.y = -theta so a slot at slot-angle phi sits at phi + theta round the wall) ---- */
+  /* Gallery motion is unchanged; a single interruptible flight owns all camera contributions while selecting/returning. */
   let theta = PSI - start * STEP;
   let vel = 0;
   let target: number | null = null;
   let pending: number | null = null;
   let drag: { id: number; x0: number; t0: number; moved: boolean; samples: { t: number; x: number }[] } | null = null;
-  let k = 0.004; // radians of turn per pixel of drag
-  let raf = 0;
-  let last = 0;
-  let onScreen = true;
-  let width = 0;
-  let height = 0;
-  let curActive = -1;
-  let paused = false;
-  // close-up: `close` runs 0 (standing in the room) .. 1 (standing in front of the chosen card); it drives the camera, the
-  // turn of the ring and the cursor sway together, so dragging, momentum, approaching and returning share one controller
-  let close = 0;
-  let anim: { from: number; to: number; t0: number; dur: number } | null = null;
-  let focusIdx = -1;
-  let thetaT = 0;
-  const camClose = new THREE.Vector3();
-  const lookClose = new THREE.Vector3();
-  const roomPt = new THREE.Vector3();
-  const lookPt = new THREE.Vector3();
-  const ease = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
+  let k = 0.004;
+  let raf = 0, last = 0, width = 0, height = 0, curActive = -1;
+  let onScreen = true, paused = false, detailOpen = false;
+  let nx = 0, ny = 0, lx = 0, ly = 0;
+  let galleryFov = 60;
+  let lastViewportTop = host.getBoundingClientRect().top;
+  type Pose = { position: InstanceType<Three["Vector3"]>; rotation: InstanceType<Three["Quaternion"]>; fov: number; offset: number; scroll: number };
+  type Flight = {
+    exhibit: Exhibit; opening: boolean; t0: number; duration: number; scroll: boolean;
+    origin: number;
+    keys: Pose[]; shapes: { exhibit: Exhibit; from: number; to: number }[];
+  };
+  let flight: Flight | null = null;
+  let selected: Exhibit | null = null;
+  let saved: { theta: number; nx: number; ny: number; lx: number; ly: number; rotation: InstanceType<Three["Quaternion"]>; scrollOffset: number } | null = null;
+  const point = new THREE.Vector3(), look = new THREE.Vector3();
+  const orientation = new THREE.Matrix4(), up = new THREE.Vector3(0, 1, 0);
+  const probe = new THREE.PerspectiveCamera();
+  const ease = (u: number) => u * u * (3 - 2 * u);
+  const mix = (a: number, b: number, u: number) => a + (b - a) * u;
+  const nearestAngle = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
+  const documentTop = () => box.getBoundingClientRect().top + window.scrollY;
+  const capture = (): Pose => ({ position: camera.position.clone(), rotation: camera.quaternion.clone(), fov: camera.fov, offset: camera.view?.enabled ? camera.view.offsetY / height : 0, scroll: window.scrollY });
 
-  // the view follows the cursor a little: it eases towards where the pointer is, then back to centre when it leaves
-  let nx = 0;
-  let ny = 0;
-  let lx = 0;
-  let ly = 0;
-  const aim = () => {
-    const sway = 1 - close;
-    const yaw = YAW - lx * 0.16 * sway;
-    roomPt.set(-Math.sin(yaw) * 12, -ly * 0.12 * sway * 12, -Math.cos(yaw) * 12);
-    lookPt.copy(roomPt).lerp(lookClose, close);
-    camera.position.set(camClose.x * close, EYE_Y + (camClose.y - EYE_Y) * close, camClose.z * close);
-    camera.lookAt(lookPt);
-  };
-  const apply = () => {
-    const shown = theta + (thetaT - theta) * close;
-    ring.rotation.y = -shown;
-    aim();
-    const a = ((Math.round((PSI - shown) / STEP) % SLOTS) + SLOTS) % SLOTS;
-    if (a % N !== curActive) {
-      curActive = a % N;
-      hooks.active(curActive);
+  const detailLayout = (aspect: number) => {
+    const available = Math.max(120, width - (width < 768 ? 32 : 80));
+    const preferred = width < 768 ? available : (Math.min(width, 1360) - 80) * 0.7;
+    const fontHeight = Math.min(32, Math.max(24, window.innerWidth * 0.025)) * 1.2;
+    const buttons = [...box.querySelectorAll<HTMLElement>('.gallery-action-row a')];
+    const rowWidth = buttons.reduce((sum, button) => sum + button.offsetWidth, 12);
+    let w = Math.min(preferred, available);
+    for (let i = 0; i < 2; i++) {
+      const controls = 112 + 14 + fontHeight + 24 + (w >= rowWidth ? 44 : 100) + 40 + 16;
+      w = Math.min(w, Math.max(120, window.innerHeight - controls) * aspect);
     }
+    box.style.setProperty('--selected-fit-width', `${w}px`);
+    return { left: (width - w) / 2, top: 112, width: w, height: w / aspect };
   };
-  const draw = () => {
-    renderer.render(scene, camera);
+
+  const planeRadius = (e: Exhibit) => e.inner ? RI + 0.034 : Math.sqrt((RO - 0.034) ** 2 - (e.fw / 2) ** 2);
+  const shapePoint = (e: Exhibit, shape: number, i: number, out: InstanceType<Three["Vector3"]>) => {
+    const radius = e.inner ? RI + 0.034 : RO - 0.034;
+    const flatten = smooth(0, 1, shape);
+    const aspect = mix(e.fw / e.fh, e.aspect, flatten);
+    const x = e.original[i * 3], y = e.original[i * 3 + 1], z = e.original[i * 3 + 2];
+    return out.set(mix(x, radius * Math.asin(x / radius), flatten), y * (e.fw / aspect) / e.fh, mix(z, -planeRadius(e), flatten));
   };
-  const invalidate = () => {
-    if (!raf && onScreen && !document.hidden) raf = requestAnimationFrame(tick);
-  };
-  const settle = () => {
-    if (pending !== null) {
-      const p = pending;
-      pending = null;
-      hooks.open(p);
+  const setShape = (e: Exhibit, shape: number) => {
+    if (shape === e.shape) return;
+    e.shape = shape;
+    const positions = e.mesh.geometry.attributes.position;
+    for (let i = 0; i < positions.count; i++) { shapePoint(e, shape, i, point); positions.setXYZ(i, point.x, point.y, point.z); }
+    positions.needsUpdate = true;
+    e.mesh.geometry.computeBoundingSphere();
+    const material = e.mesh.material as InstanceType<Three['MeshBasicMaterial']>;
+    if (shape === 0) { material.map = e.map; return; }
+    if (Math.abs(e.aspect - e.fw / e.fh) < 0.001) return;
+    // Reveal the existing full photo as its crop window changes; never stretch its displayed pixels.
+    if (!e.canvas) {
+      e.canvas = document.createElement('canvas');
+      e.canvas.width = 1280;
+      e.canvas.height = Math.ceil(1280 / Math.min(e.aspect, e.fw / e.fh));
+      e.texture = own(new THREE.CanvasTexture(e.canvas));
+      e.texture.colorSpace = THREE.SRGBColorSpace;
+      e.texture.anisotropy = maxAniso;
+      prep(e.texture, e.inner);
     }
+    const logicalHeight = 1280 / mix(e.fw / e.fh, e.aspect, smooth(0, 1, shape));
+    const g = e.canvas.getContext('2d')!;
+    g.setTransform(1, 0, 0, e.canvas.height / logicalHeight, 0, 0);
+    paintPoster(g, e.idx, 1280, logicalHeight);
+    e.texture!.needsUpdate = true;
+    material.map = e.texture!;
   };
+
+  const place = (pose: Pose) => {
+    camera.position.copy(pose.position);
+    camera.quaternion.copy(pose.rotation);
+    camera.fov = pose.fov;
+    camera.setViewOffset(width, height, 0, pose.offset * height, width, height);
+    camera.updateProjectionMatrix();
+  };
+  const applyGallery = () => {
+    ring.rotation.y = -theta;
+    const yaw = YAW - lx * 0.08;
+    look.set(-Math.sin(yaw) * 12, -ly * 0.06 * 12, -Math.cos(yaw) * 12);
+    camera.position.set(0, EYE_Y, 0);
+    camera.lookAt(look);
+    camera.clearViewOffset();
+    camera.fov = galleryFov;
+    camera.updateProjectionMatrix();
+    const a = ((Math.round((PSI - theta) / STEP) % SLOTS) + SLOTS) % SLOTS;
+    if (a % N !== curActive) { curActive = a % N; hooks.active(curActive); }
+  };
+  const draw = () => { renderer.render(scene, camera); lastViewportTop = host.getBoundingClientRect().top; };
+  const invalidate = () => { if (!raf && (onScreen || flight) && !document.hidden) raf = requestAnimationFrame(tick); };
+
+  const endpoint = (e: Exhibit, opening: boolean): Pose => {
+    if (!opening) return { position: new THREE.Vector3(0, EYE_Y, 0), rotation: saved!.rotation.clone(), fov: galleryFov, offset: 0, scroll: documentTop() + saved!.scrollOffset };
+    const rect = detailLayout(e.aspect);
+    const center = e.mesh.localToWorld(new THREE.Vector3(0, 0, -planeRadius(e)));
+    const normal = new THREE.Vector3(0, 0, e.inner ? -1 : 1).transformDirection(e.mesh.matrixWorld);
+    const tangent = Math.tan(galleryFov * Math.PI / 360);
+    const fit = Math.max((e.fw / e.aspect) * height / rect.height, e.fw * width / (rect.width * camera.aspect));
+    const distance = Math.min(7.5, fit / (2 * tangent));
+    const position = center.clone().addScaledVector(normal, distance);
+    orientation.lookAt(position, center, up);
+    return { position, rotation: new THREE.Quaternion().setFromRotationMatrix(orientation), fov: Math.atan(fit / (2 * distance)) * 360 / Math.PI, offset: 0.5 - (rect.top + rect.height / 2) / height, scroll: documentTop() };
+  };
+
+  const planFlight = (e: Exhibit, opening: boolean, duration = opening ? 1050 : 900) => {
+    scene.updateMatrixWorld(true);
+    const from = capture(), to = endpoint(e, opening);
+    const shapes = [...exhibits.values()].filter(item => item.shape > 0 || item === e).map(exhibit => ({ exhibit, from: exhibit.shape, to: opening && exhibit === e ? 1 : 0 }));
+    const selectedShape = shapes.find(item => item.exhibit === e)!;
+    const keys: Pose[] = [];
+    const targetPoint = new THREE.Vector3(), vertex = new THREE.Vector3();
+    const wallRadius = e.inner ? RI + 0.034 : RO - 0.034;
+    const centerAt = (shape: number) => targetPoint.set(0, 0, -mix(wallRadius, planeRadius(e), smooth(0, 1, shape))).applyMatrix4(e.mesh.matrixWorld);
+    // Describe each endpoint relative to the clicked photo, including where its centre sits on screen.
+    const framing = (pose: Pose, shape: number) => {
+      const eye = pose.position.clone().sub(centerAt(shape));
+      const distance = eye.length();
+      const focal = 1 / Math.tan(pose.fov * Math.PI / 360);
+      const ray = eye.clone().negate().applyQuaternion(pose.rotation.clone().invert());
+      const depth = Math.max(camera.near, -ray.z);
+      return {
+        bearing: Math.atan2(eye.z, eye.x), elevation: Math.asin(eye.y / distance),
+        focal, scale: Math.sqrt(focal / distance), inFront: -ray.z > camera.near,
+        screenX: focal * ray.x / depth, screenY: focal * ray.y / depth,
+      };
+    };
+    const start = framing(from, selectedShape.from), end = framing(to, selectedShape.to);
+    const turn = nearestAngle(end.bearing - start.bearing);
+    const angles = new THREE.Euler(0, 0, 0, 'YXZ');
+    const subject = new THREE.Vector3(), ray = new THREE.Vector3();
+    const trackSubject = start.inFront && end.inFront;
+    // A card can already extend beyond one edge when clicked. Allow that initial overhang on
+    // that edge so bringing it into view does not first pull the entire room away from the user.
+    const verticalLimit = 1 - 2 * Math.min(96, height * 0.15) / height;
+    const limits = { left: 0.98, right: 0.98, top: verticalLimit, bottom: verticalLimit };
+    const galleryPose = opening ? from : to;
+    if (trackSubject) {
+      probe.position.copy(galleryPose.position); probe.quaternion.copy(galleryPose.rotation); probe.updateMatrixWorld(true);
+      const focal = opening ? start.focal : end.focal;
+      for (let j = 0; j < e.original.length / 3; j++) {
+        shapePoint(e, opening ? selectedShape.from : selectedShape.to, j, vertex).applyMatrix4(e.mesh.matrixWorld).applyMatrix4(probe.matrixWorldInverse);
+        const scale = focal / Math.max(camera.near, -vertex.z);
+        const x = vertex.x * scale / camera.aspect, y = vertex.y * scale + 2 * galleryPose.offset;
+        limits.left = Math.max(limits.left, -x); limits.right = Math.max(limits.right, x);
+        limits.top = Math.max(limits.top, y); limits.bottom = Math.max(limits.bottom, -y);
+      }
+    }
+    for (let i = 0; i <= 120; i++) {
+      const u = i / 120, progress = ease(u);
+      const shape = mix(selectedShape.from, selectedShape.to, progress);
+      const focal = mix(start.focal, end.focal, progress);
+      // Advance by apparent magnification. Equal world-space steps would rush past the wall at the end.
+      const distance = focal / mix(start.scale, end.scale, progress) ** 2;
+      const bearing = start.bearing + turn * progress, elevation = mix(start.elevation, end.elevation, progress);
+      const reach = distance * Math.cos(elevation);
+      const center = centerAt(shape);
+      const position = new THREE.Vector3(reach * Math.cos(bearing), distance * Math.sin(elevation), reach * Math.sin(bearing)).add(center);
+      const radius = Math.hypot(position.x + RC, position.z);
+      const clearance = THREE.MathUtils.clamp(radius, RI + camera.near, RO - camera.near) / radius;
+      position.x = (position.x + RC) * clearance - RC;
+      position.z *= clearance;
+
+      // Keep the project on a continuous screen path while turning. Solve pitch and yaw with a level horizon.
+      ray.set(mix(start.screenX, end.screenX, progress) / focal, mix(start.screenY, end.screenY, progress) / focal, -1).normalize();
+      subject.subVectors(center, position).normalize();
+      const pitch = Math.asin(THREE.MathUtils.clamp(subject.y / Math.hypot(ray.y, ray.z), -1, 1)) - Math.atan2(ray.y, -ray.z);
+      const yaw = Math.atan2(-subject.x, -subject.z) - Math.atan2(-ray.x, -(ray.y * Math.sin(pitch) + ray.z * Math.cos(pitch)));
+      // A second selection can be behind the saved gallery view. Let it leave the frame on return.
+      const rotation = trackSubject ? new THREE.Quaternion().setFromEuler(angles.set(pitch, yaw, 0)) : from.rotation.clone().slerp(to.rotation, progress);
+      const offset = mix(from.offset, to.offset, progress);
+      let fov = Math.atan(1 / focal) * 360 / Math.PI;
+      probe.aspect = camera.aspect; probe.position.copy(position); probe.quaternion.copy(rotation); probe.updateMatrixWorld(true);
+      const shift = offset * 2;
+      const top = Math.max(0.02, limits.top - shift), bottom = Math.max(0.02, limits.bottom + shift);
+      let required = Math.tan(fov * Math.PI / 360);
+      for (let j = 0; trackSubject && j < e.original.length / 3; j++) {
+        shapePoint(e, shape, j, vertex).applyMatrix4(e.mesh.matrixWorld).applyMatrix4(probe.matrixWorldInverse);
+        const depth = Math.max(0.01, -vertex.z);
+        const side = vertex.x < 0 ? limits.left : limits.right;
+        required = Math.max(required, Math.abs(vertex.x) / depth / (camera.aspect * side), Math.abs(vertex.y) / depth / (vertex.y >= 0 ? top : bottom));
+      }
+      const gate = opening ? smooth(0, 0.2, u) : smooth(0, 0.2, 1 - u);
+      fov = mix(fov, Math.min(170, Math.atan(required) * 360 / Math.PI), gate);
+      keys.push({ position, rotation, fov, offset, scroll: mix(from.scroll, to.scroll, progress) });
+    }
+    keys[0] = from; keys[120] = to;
+    flight = { exhibit: e, opening, t0: performance.now(), duration, keys, shapes, scroll: true, origin: documentTop() };
+    last = 0;
+    invalidate();
+  };
+
+  const finishFlight = (completed: Flight) => {
+    flight = null;
+    if (completed.opening) {
+      detailOpen = true;
+      hooks.size(width, height);
+      hooks.focus(completed.exhibit.idx);
+    } else {
+      const home = saved!;
+      theta = home.theta; nx = home.nx; ny = home.ny; lx = home.lx; ly = home.ly;
+      saved = null; selected = null; detailOpen = false;
+      applyGallery(); draw(); hooks.returned();
+    }
+    last = 0;
+    invalidate();
+  };
+
   function tick(now: number) {
     raf = 0;
     const dt = last ? Math.min((now - last) / 1000, 0.05) : 1 / 60;
     last = now;
-    let moving = false;
-    if (anim) {
-      const u = Math.min(1, (now - anim.t0) / anim.dur);
-      close = anim.from + (anim.to - anim.from) * ease(u);
-      moving = true;
-      if (u >= 1) {
-        close = anim.to;
-        const done = anim.to;
-        anim = null;
-        if (done === 1) hooks.focus(focusIdx);
-      }
+    if (flight) {
+      const current = flight, u = reducedMq.matches ? 1 : Math.max(0, Math.min(1, (now - current.t0) / current.duration));
+      const key = u * 120, index = Math.min(119, Math.floor(key)), f = key - index;
+      const a = current.keys[index], b = current.keys[index + 1];
+      for (const item of current.shapes) setShape(item.exhibit, mix(item.from, item.to, ease(u)));
+      place({ position: a.position.clone().lerp(b.position, f), rotation: a.rotation.clone().slerp(b.rotation, f), fov: mix(a.fov, b.fov, f), offset: mix(a.offset, b.offset, f), scroll: 0 });
+      if (current.scroll) window.scrollTo({ top: mix(a.scroll, b.scroll, f) + documentTop() - current.origin, behavior: 'instant' });
+      draw();
+      if (u === 1) finishFlight(current); else invalidate();
+      return;
     }
+    if (detailOpen) { last = 0; return; }
+    let moving = false;
     if (Math.abs(nx - lx) > 5e-4 || Math.abs(ny - ly) > 5e-4) {
       const f = 1 - Math.exp(-dt * 5);
-      lx += (nx - lx) * f;
-      ly += (ny - ly) * f;
-      moving = true;
+      lx += (nx - lx) * f; ly += (ny - ly) * f; moving = true;
     }
     if (drag === null && target !== null) {
-      // critically damped glide to the target: no overshoot, no bounce
-      const w = 7.5;
-      const n = 4;
-      const h = dt / n;
-      for (let i = 0; i < n; i++) {
-        vel += (-2 * w * vel - w * w * (theta - target)) * h;
-        theta += vel * h;
-      }
+      const w = 7.5, n = 4, h = dt / n;
+      for (let i = 0; i < n; i++) { vel += (-2 * w * vel - w * w * (theta - target)) * h; theta += vel * h; }
       if (Math.abs(theta - target) < 2e-4 && Math.abs(vel) < 2e-3) {
-        theta = target;
-        vel = 0;
-        target = null;
-        apply();
-        draw();
-        last = 0;
-        settle();
-        invalidate();
-        return;
+        theta = target; vel = 0; target = null;
+        applyGallery(); draw(); last = 0;
+        if (pending !== null) { const p = pending; pending = null; hooks.open(p); }
+        invalidate(); return;
       }
       moving = true;
     }
-    if (drag === null && target === null && close === 0 && !anim && !paused && !reducedMq.matches) {
-      theta -= AUTO * dt; // linear drift
-      moving = true;
-    }
-    apply();
-    draw();
-    if (moving || drag) invalidate();
-    else last = 0;
+    if (drag === null && target === null && !paused && !reducedMq.matches) { theta -= AUTO * dt; moving = true; }
+    applyGallery(); draw();
+    if (moving || drag) invalidate(); else last = 0;
   }
 
   const nearest = () => Math.round((PSI - theta) / STEP);
   const glide = (to: number) => {
-    if (reducedMq.matches) {
-      theta = to;
-      vel = 0;
-      target = null;
-      apply();
-      draw();
-      settle();
-    } else {
-      target = to;
-      invalidate();
-    }
+    if (reducedMq.matches) { theta = to; vel = 0; target = null; applyGallery(); draw(); }
+    else { target = to; invalidate(); }
   };
   const go = (d: number) => {
-    if (close > 0 || anim) return;
+    if (saved || flight || detailOpen) return;
     pending = null;
     const base = target !== null ? Math.round((PSI - target) / STEP) : nearest();
     glide(PSI - (base + d) * STEP);
   };
   const goTo = (slot: number) => {
+    if (saved || flight || detailOpen) return;
     const a = PSI - slot * STEP;
     glide(a + Math.round((theta - a) / (Math.PI * 2)) * Math.PI * 2);
   };
-
-  // walk up to the outer-wall card of slot `s`: turn the ring to bring it in front while the camera walks to a spot that fits it
-  const approach = (s: number) => {
-    if (close > 0 || anim || drag) return;
-    target = null;
-    vel = 0;
-    pending = null;
-    const a = PSI - s * STEP;
-    thetaT = a + Math.round((theta - a) / (Math.PI * 2)) * Math.PI * 2;
-    const keep = ring.rotation.y;
-    ring.rotation.y = -thetaT;
-    ring.updateMatrixWorld(true);
-    const { fw, fh } = dim[s];
-    const P = outerGroup[s].localToWorld(new THREE.Vector3(0, HANG_Y, -(RO - 0.034)));
-    ring.rotation.y = keep;
-    ring.updateMatrixWorld(true);
-    // face the card squarely: stand on its normal (pointing at the room's centre), far enough to fit it and its caption
-    const nxv = -RC - P.x;
-    const nzv = -P.z;
-    const nl = Math.hypot(nxv, nzv) || 1;
-    const t = Math.tan((camera.fov * Math.PI) / 360);
-    const dist = Math.max((fh * 1.9) / 2 / t, (fw * 1.3) / 2 / (t * camera.aspect), 1.6);
-    camClose.set(P.x + (nxv / nl) * dist, HANG_Y, P.z + (nzv / nl) * dist);
-    lookClose.set(P.x, P.y - fh * 0.12, P.z);
-    focusIdx = s % N;
-    if (reducedMq.matches) {
-      close = 1;
-      apply();
-      draw();
-      hooks.focus(focusIdx);
-      return;
+  const approach = (mesh: InstanceType<Three['Mesh']>) => {
+    const e = exhibits.get(mesh);
+    if (!e || detailOpen || paused) return;
+    if (!saved) {
+      hooks.select();
+      saved = { theta, nx, ny, lx, ly, rotation: camera.quaternion.clone(), scrollOffset: window.scrollY - documentTop() };
     }
-    anim = { from: 0, to: 1, t0: performance.now(), dur: 1100 };
-    invalidate();
+    selected = e; target = null; vel = 0; pending = null;
+    curActive = e.idx; hooks.active(e.idx);
+    planFlight(e, true);
   };
   const back = () => {
-    if (close === 0 && !anim) return;
-    if (anim && anim.to === 0) return;
-    hooks.focus(null);
-    if (reducedMq.matches) {
-      anim = null;
-      close = 0;
-      apply();
-      draw();
-      invalidate();
-      return;
-    }
-    anim = { from: close, to: 0, t0: performance.now(), dur: 900 };
-    invalidate();
+    if (!saved || !selected || flight?.opening === false) return;
+    if (detailOpen) { detailOpen = false; hooks.focus(null); }
+    target = null; vel = 0; pending = null;
+    planFlight(selected, false);
   };
-  const focusFront = () => approach(((nearest() % SLOTS) + SLOTS) % SLOTS);
+  const focusFront = () => approach(outerImages[((nearest() % SLOTS) + SLOTS) % SLOTS]);
 
-  // sizing
   const fit = () => {
-    const w = host.clientWidth;
-    const h = host.clientHeight;
+    const w = host.clientWidth, h = host.clientHeight;
     if (!w || !h) return;
-    width = w;
-    height = h;
+    const resized = width !== w || height !== h;
+    if (resized && flight?.scroll) window.scrollBy({ top: host.getBoundingClientRect().top - lastViewportTop, behavior: 'instant' });
+    width = w; height = h;
     renderer.setSize(w, h, false);
-    const aspect = w / h;
-    camera.aspect = aspect;
-    camera.fov = aspect >= 1.3 ? 60 : 60 - Math.min(14, (1.3 - aspect) * 26);
-    camera.updateProjectionMatrix();
-    // turn per pixel: a wall point about 1.1 R away moves one pixel for this many radians
-    const pxPerUnit = h / (2 * 9 * Math.tan((camera.fov * Math.PI) / 360));
+    camera.aspect = w / h;
+    galleryFov = camera.aspect >= 1.3 ? 60 : 60 - Math.min(14, (1.3 - camera.aspect) * 26);
+    const pxPerUnit = h / (2 * 9 * Math.tan(galleryFov * Math.PI / 360));
     k = 1 / (RC * pxPerUnit);
-    apply();
-    draw();
+    if (resized && selected && saved) {
+      if (detailOpen) { place(endpoint(selected, true)); draw(); }
+      else if (flight) planFlight(selected, flight.opening, Math.max(350, flight.duration - (performance.now() - flight.t0)));
+    } else if (!saved) { applyGallery(); draw(); }
   };
   const ro = new ResizeObserver(fit);
   ro.observe(host);
   fit();
+  const resize = () => {
+    if (flight?.scroll) window.scrollBy({ top: host.getBoundingClientRect().top - lastViewportTop, behavior: 'instant' });
+    if (detailOpen) {
+      host.style.width = `${box.clientWidth}px`; host.style.height = `${Math.max(480, window.innerHeight)}px`;
+      hooks.size(box.clientWidth, Math.max(480, window.innerHeight));
+    }
+    fit();
+  };
+  window.addEventListener('resize', resize);
+  const onWheel = () => { if (flight) flight.scroll = false; };
+  box.addEventListener('wheel', onWheel, { passive: true });
+
 
   const io = new IntersectionObserver((e) => {
     onScreen = e[0]?.isIntersecting ?? true;
-    if (onScreen) invalidate();
+    if (onScreen || flight) invalidate();
     else if (raf) {
       cancelAnimationFrame(raf);
       raf = 0;
@@ -797,10 +939,11 @@ async function buildRoom(THREE: Three, host: HTMLElement, box: HTMLElement, case
     const r = host.getBoundingClientRect();
     const v = new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -(((cy - r.top) / r.height) * 2 - 1));
     ray.setFromCamera(v, camera);
-    const hit = ray.intersectObjects(hits, false)[0];
-    return hit ? (hit.object.userData.slot as number) : null;
+    const hit = ray.intersectObjects([...hits, ...walls], false)[0];
+    return hit && exhibits.has(hit.object as InstanceType<Three['Mesh']>) ? hit.object as InstanceType<Three['Mesh']> : null;
   };
   const onDown = (e: PointerEvent) => {
+    if (detailOpen) return;
     if (e.button !== 0 && e.pointerType === "mouse") return;
     if ((e.target as HTMLElement).closest("button, a")) return;
     drag = { id: e.pointerId, x0: e.clientX, t0: theta, moved: false, samples: [{ t: e.timeStamp, x: e.clientX }] };
@@ -810,6 +953,10 @@ async function buildRoom(THREE: Three, host: HTMLElement, box: HTMLElement, case
     box.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
   };
   const onMove = (e: PointerEvent) => {
+    if (flight || detailOpen) {
+      if (drag && drag.id === e.pointerId && Math.abs(e.clientX - drag.x0) > DRAG_PX) drag.moved = true;
+      return;
+    }
     if (e.pointerType === "mouse" && !reducedMq.matches) {
       const r = host.getBoundingClientRect();
       nx = ((e.clientX - r.left) / r.width - 0.5) * 2;
@@ -824,7 +971,6 @@ async function buildRoom(THREE: Three, host: HTMLElement, box: HTMLElement, case
     const dx = e.clientX - drag.x0;
     if (!drag.moved && Math.abs(dx) > DRAG_PX) {
       drag.moved = true;
-      if (close > 0 || anim) back();
       target = null;
       pending = null;
       vel = 0;
@@ -847,9 +993,10 @@ async function buildRoom(THREE: Three, host: HTMLElement, box: HTMLElement, case
     if (!d.moved) {
       if (cancelled) return;
       const s = pick(e.clientX, e.clientY);
-      if (s !== null && close === 0 && !anim) approach(s);
+      if (s !== null) approach(s);
       return;
     }
+    if (saved || flight || detailOpen) return;
     let v = 0;
     const a = d.samples[0];
     const b = d.samples[d.samples.length - 1];
@@ -862,6 +1009,7 @@ async function buildRoom(THREE: Three, host: HTMLElement, box: HTMLElement, case
   const pointerCancel = (e: PointerEvent) => onUp(e, true);
   const noDrag = (e: Event) => e.preventDefault();
   const onLeave = () => {
+    if (saved || flight || detailOpen) return;
     nx = 0;
     ny = 0;
     invalidate();
@@ -873,7 +1021,7 @@ async function buildRoom(THREE: Three, host: HTMLElement, box: HTMLElement, case
   box.addEventListener("pointercancel", pointerCancel);
   box.addEventListener("dragstart", noDrag);
 
-  apply();
+  applyGallery();
   draw();
   invalidate();
 
@@ -891,6 +1039,8 @@ async function buildRoom(THREE: Three, host: HTMLElement, box: HTMLElement, case
       raf = 0;
       ro.disconnect();
       io.disconnect();
+      window.removeEventListener('resize', resize);
+      box.removeEventListener('wheel', onWheel);
       document.removeEventListener("visibilitychange", onVis);
       canvas.removeEventListener("webglcontextlost", onLost);
       box.removeEventListener("pointerdown", onDown);
