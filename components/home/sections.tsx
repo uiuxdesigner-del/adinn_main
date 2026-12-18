@@ -1,4 +1,5 @@
 import Image from "next/image";
+import CityHero from "@/components/home/city/city-hero";
 import { CaseGallery } from "@/components/home/case-gallery";
 import { ServicesShowcase, type ShowcaseItem } from "@/components/home/services-showcase";
 import { CtaLink } from "@/components/cta-link";
@@ -28,16 +29,7 @@ function Heading({ id, title, children }: { id: string; title: string; children?
 }
 
 export function Hero() {
-  return (
-    // Placeholder: this spot is reserved for the future 3D isometric hero.
-    <section aria-labelledby="hero-heading">
-      <Container className="py-14 md:py-20">
-        <h1 id="hero-heading" className="text-[1.125rem] font-normal text-ash">
-          3D isometric experience coming here.
-        </h1>
-      </Container>
-    </section>
-  );
+  return <CityHero />;
 }
 
 export function ClientTrust() {

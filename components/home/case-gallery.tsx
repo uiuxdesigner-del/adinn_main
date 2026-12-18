@@ -882,6 +882,7 @@ async function buildRoom(THREE: Three, host: HTMLElement, box: HTMLElement, case
     const resized = width !== w || height !== h;
     if (resized && flight?.scroll) window.scrollBy({ top: host.getBoundingClientRect().top - lastViewportTop, behavior: 'instant' });
     width = w; height = h;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth < 700 ? 1.5 : 2)); // follows browser zoom
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     galleryFov = camera.aspect >= 1.3 ? 60 : 60 - Math.min(14, (1.3 - camera.aspect) * 26);
