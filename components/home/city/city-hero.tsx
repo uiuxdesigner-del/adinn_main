@@ -228,8 +228,44 @@ export default function Hero() {
     let hoveredBuilding: THREE.Object3D | null = null;
 
     const HOVER_GREY_COLOR = new THREE.Color("#dadee0");
-    const HOVER_GREY_MIX = 0.8; // how grey other buildings get (keeps some shading)
+    const HOVER_GREY_MIX = 0.95; // how far other objects move towards their muted grey
+    const HOVER_LIGHT_BLEND = 0.3; // how much of the light grey #dadee0 is mixed into that grey
+    const HOVER_EMISSIVE_DIM = 0.7; // how much emissive boards / LED videos darken when faded
+    const fadeTarget = new THREE.Color();
+
+    // muted grey that keeps the material's own brightness (red -> mid grey, white stays light)
+    function setFadeTarget(src: THREE.Color) {
+      const lum = 0.2126 * src.r + 0.7152 * src.g + 0.0722 * src.b;
+      return fadeTarget.setRGB(lum, lum, lum).lerp(HOVER_GREY_COLOR, HOVER_LIGHT_BLEND);
+    }
     const HOVER_FADE_SPEED = 0.12; // per-frame lerp, ~250ms at 60fps
+
+    // Textured / emissive-textured boards keep their red because colour tinting cannot
+    // desaturate a texture: inject a small desaturate into the shader, driven by one uniform.
+    function setupFadeShader(mat: THREE.Material | null) {
+      if (!mat || mat.userData.fadeUniform) return;
+      const tm = mat as THREE.MeshStandardMaterial;
+      if (!(tm.map || tm.emissiveMap)) return;
+      const u = { value: 0 };
+      mat.userData.fadeUniform = u;
+      mat.onBeforeCompile = (shader: THREE.WebGLProgramParametersWithUniforms) => {
+        shader.uniforms.uFade = u;
+        shader.fragmentShader = shader.fragmentShader
+          .replace("void main() {", "uniform float uFade;\nvoid main() {")
+          .replace(
+            "#include <map_fragment>",
+            `#include <map_fragment>
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)) * 0.9 + 0.06), uFade * 0.97);`,
+          )
+          .replace(
+            "#include <emissivemap_fragment>",
+            `#include <emissivemap_fragment>
+            totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(dot(totalEmissiveRadiance, vec3(0.2126, 0.7152, 0.0722))), uFade * 0.97);`,
+          );
+      };
+      mat.customProgramCacheKey = () => "adinnFadeDesat";
+      mat.needsUpdate = true;
+    }
 
     function ensureFadeData(mesh: THREE.Mesh) {
       if (Array.isArray(mesh.material)) {
@@ -240,6 +276,10 @@ export default function Hero() {
             clonedMat.userData.originalColor = clonedMat.color.clone();
           }
 
+          if (clonedMat.emissive && !clonedMat.userData.originalEmissive) {
+            clonedMat.userData.originalEmissive = clonedMat.emissive.clone();
+          }
+
           if (clonedMat.userData.fadeMix === undefined) {
             clonedMat.userData.fadeMix = 0;
           }
@@ -248,6 +288,7 @@ export default function Hero() {
             clonedMat.userData.targetFadeMix = 0;
           }
 
+          setupFadeShader(clonedMat);
           return clonedMat;
         });
       } else {
@@ -255,6 +296,10 @@ export default function Hero() {
 
         if (mat.color && !mat.userData.originalColor) {
           mat.userData.originalColor = mat.color.clone();
+        }
+
+        if (mat.emissive && !mat.userData.originalEmissive) {
+          mat.userData.originalEmissive = mat.emissive.clone();
         }
 
         if (mat.userData.fadeMix === undefined) {
@@ -265,6 +310,7 @@ export default function Hero() {
           mat.userData.targetFadeMix = 0;
         }
 
+        setupFadeShader(mat);
         mesh.material = mat;
       }
     }
@@ -292,37 +338,45 @@ export default function Hero() {
             : THREE.MathUtils.lerp(current, target, HOVER_FADE_SPEED);
 
         mat.userData.fadeMix = next;
+        if (mat.userData.fadeUniform) mat.userData.fadeUniform.value = next;
         mat.color
           .copy(mat.userData.originalColor)
-          .lerp(HOVER_GREY_COLOR, next * HOVER_GREY_MIX);
+          .lerp(setFadeTarget(mat.userData.originalColor), next * HOVER_GREY_MIX);
+
+        // emissive red text/boards would otherwise stay coloured
+        if (mat.emissive && mat.userData.originalEmissive) {
+          mat.emissive
+            .copy(mat.userData.originalEmissive)
+            .lerp(setFadeTarget(mat.userData.originalEmissive), next * HOVER_GREY_MIX)
+            // self-lit (emissive) boards: also dim, otherwise they stay bright
+            .multiplyScalar(1 - HOVER_EMISSIVE_DIM * next);
+        }
+
+        // video screens (unlit material): dim the picture
+        if (mat.userData.dimOnFade) mat.color.multiplyScalar(1 - HOVER_EMISSIVE_DIM * next);
       });
     }
 
+    // every mesh of the city + the building group it belongs to (null = roads, trees, ground...)
+    const fadeMeshes: { mesh: THREE.Mesh; owner: string | null }[] = [];
+
     function storeOriginalMaterial(mesh: THREE.Mesh) {
       ensureFadeData(mesh);
+
+      let p: THREE.Object3D | null = mesh;
+      while (p && !p.name.endsWith("_building_grp")) p = p.parent;
+      fadeMeshes.push({ mesh, owner: p ? p.name : null });
     }
 
     function highlightOtherBuildings(activeName: string) {
-      Object.entries(buildingGroups).forEach(([name, group]) => {
-        // grey only buildings; train, roads, trees etc. stay unchanged
-        if (!name.endsWith("_building_grp")) return;
-
-        group.traverse((obj: THREE.Object3D) => {
-          if ((obj as THREE.Mesh).isMesh) {
-            setMeshFadeTarget(obj as THREE.Mesh, name !== activeName ? 1 : 0);
-          }
-        });
+      // everything except the active building fades (other buildings, roads, trees, ground...)
+      fadeMeshes.forEach(({ mesh, owner }) => {
+        setMeshFadeTarget(mesh, owner !== activeName ? 1 : 0);
       });
     }
 
     function resetBuildingColors() {
-      Object.values(buildingGroups).forEach((group) => {
-        group.traverse((obj: THREE.Object3D) => {
-          if ((obj as THREE.Mesh).isMesh) {
-            setMeshFadeTarget(obj as THREE.Mesh, 0);
-          }
-        });
-      });
+      fadeMeshes.forEach(({ mesh }) => setMeshFadeTarget(mesh, 0));
     }
 
     const nonClickable = ["hq_back_dummy_building_grp"];
@@ -417,13 +471,7 @@ export default function Hero() {
 
       if (mixer) mixer.update(delta);
 
-      Object.values(buildingGroups).forEach((group) => {
-        group.traverse((obj: THREE.Object3D) => {
-          if ((obj as THREE.Mesh).isMesh) {
-            updateMeshFade(obj as THREE.Mesh);
-          }
-        });
-      });
+      fadeMeshes.forEach(({ mesh }) => updateMeshFade(mesh));
 
       if (
         currentScreen === "main" &&
@@ -749,6 +797,9 @@ export default function Hero() {
                 toneMapped: false,
                 side: THREE.DoubleSide,
               });
+              mesh.material.userData.originalColor = (mesh.material as THREE.MeshBasicMaterial).color.clone();
+              mesh.material.userData.dimOnFade = true;
+              setupFadeShader(mesh.material);
             }
 
             if ((obj as THREE.Mesh).isMesh && signageVideoScreenNames.includes(obj.name)) {
@@ -759,6 +810,9 @@ export default function Hero() {
                 toneMapped: false,
                 side: THREE.DoubleSide,
               });
+              mesh.material.userData.originalColor = (mesh.material as THREE.MeshBasicMaterial).color.clone();
+              mesh.material.userData.dimOnFade = true;
+              setupFadeShader(mesh.material);
             }
           });
 
@@ -1070,6 +1124,44 @@ export default function Hero() {
       return center;
     }
 
+    // Pan camera + target sideways (view direction unchanged) so the building sits in the
+    // middle of the area left of the right-hand info panel.
+    function shiftForInfoPanel(
+      position: THREE.Vector3,
+      target: THREE.Vector3,
+      building: THREE.Object3D,
+    ) {
+      const W = window.innerWidth;
+      if (W < 768) return; // panel covers the screen on small viewports
+      const panelFrac = (Math.min(360, W - 32) + 32) / W;
+
+      const cam = camera.clone();
+      cam.position.copy(position);
+      cam.lookAt(target);
+      cam.updateMatrixWorld(true);
+
+      const center = new THREE.Box3().setFromObject(building).getCenter(new THREE.Vector3());
+      const inCam = center.clone().applyMatrix4(cam.matrixWorldInverse);
+      const depth = -inCam.z;
+      if (depth <= 0) return;
+
+      const halfWidth = depth * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * cam.aspect;
+      const dx = inCam.x - -panelFrac * halfWidth; // current minus desired (camera space x)
+
+      // vertical: centre in the visible area below the ~72px header
+      const halfHeight = depth * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
+      const headerFrac = 72 / window.innerHeight;
+      const dy = inCam.y - -headerFrac * halfHeight;
+
+      const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0);
+      right.y = 0;
+      right.normalize();
+      const up = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
+      const shift = right.multiplyScalar(dx).add(up.multiplyScalar(dy));
+      position.add(shift);
+      target.add(shift);
+    }
+
     const handleClick = (event: MouseEvent) => {
       const clickMouse = new THREE.Vector2(
         (event.clientX / window.innerWidth) * 2 - 1,
@@ -1124,7 +1216,10 @@ export default function Hero() {
         }
 
         // info panel mode: keep clicked building in color, grey the others
-        if (!openSecondScreen) highlightOtherBuildings(obj.name);
+        if (!openSecondScreen) {
+          highlightOtherBuildings(obj.name);
+          shiftForInfoPanel(destinationPosition, destinationTarget, obj);
+        }
 
         controls.enableZoom = true;
 
