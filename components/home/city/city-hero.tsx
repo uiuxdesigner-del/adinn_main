@@ -175,7 +175,8 @@ export default function Hero() {
 
     // signage led board video
     const signageVideo = document.createElement("video");
-    signageVideo.src = "/led-video.mp4";
+    signageVideo.src = "/signage_led_video.webm";
+    signageVideo.preload = "metadata";
     signageVideo.loop = true;
     signageVideo.muted = true;
     signageVideo.autoplay = true;
@@ -709,7 +710,7 @@ export default function Hero() {
           }
 
           const ledVideoScreenNames = ["l_type_led_screen", "l_type_led_screen_1"];
-          const signageVideoScreenNames = ["sinage_led_board"];
+          const signageVideoScreenNames = ["signage_board_led"];
 
           model.traverse((obj: THREE.Object3D) => {
             if ((obj as THREE.Mesh).isMesh) {
