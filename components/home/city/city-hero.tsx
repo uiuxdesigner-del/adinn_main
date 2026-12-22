@@ -46,8 +46,6 @@ export default function Hero() {
     let targetPolar = 0;
     let isDisposed = false;
     let isReturningToMain = false;
-    let isMouseMoving = false;
-    let mouseStopTimer: NodeJS.Timeout | null = null;
     let introCanStart = false;
     const ENABLE_INTRO = true;
     // true = open building 2nd screen after camera fly; false = stay in city + show info panel
@@ -228,9 +226,16 @@ export default function Hero() {
     let hoveredBuilding: THREE.Object3D | null = null;
 
     const HOVER_GREY_COLOR = new THREE.Color("#dadee0");
-    const HOVER_GREY_MIX = 0.95; // how far other objects move towards their muted grey
+    const HOVER_GREY_MIX = 0.9; // how far other objects move towards their muted grey
     const HOVER_LIGHT_BLEND = 0.3; // how much of the light grey #dadee0 is mixed into that grey
-    const HOVER_EMISSIVE_DIM = 0.7; // how much emissive boards / LED videos darken when faded
+    const HOVER_EMISSIVE_DIM = 0.55; // how much emissive boards darken when faded
+    const HOVER_VIDEO_DIM = 0.45; // how much LED video screens darken when faded (still readable)
+    const HOVER_FADE_DURATION = 0.32; // seconds for a full original <-> muted transition
+    const HOVER_LEAVE_GRACE = 0.12; // seconds over road/gaps before the whole city restores
+    let fadeAnimating = false; // true while any material is between its current and target fade
+    let hoverPointerInside = false; // pointer is over the hero canvas
+    let hoverLeaveTime = 0; // time spent with no building under the pointer
+    const hoverMouse = new THREE.Vector2(); // pointer NDC relative to the canvas (hover only)
     const fadeTarget = new THREE.Color();
 
     // muted grey that keeps the material's own brightness (red -> mid grey, white stays light)
@@ -238,7 +243,6 @@ export default function Hero() {
       const lum = 0.2126 * src.r + 0.7152 * src.g + 0.0722 * src.b;
       return fadeTarget.setRGB(lum, lum, lum).lerp(HOVER_GREY_COLOR, HOVER_LIGHT_BLEND);
     }
-    const HOVER_FADE_SPEED = 0.12; // per-frame lerp, ~250ms at 60fps
 
     // Textured / emissive-textured boards keep their red because colour tinting cannot
     // desaturate a texture: inject a small desaturate into the shader, driven by one uniform.
@@ -319,11 +323,18 @@ export default function Hero() {
     function setMeshFadeTarget(mesh: THREE.Mesh, target: number) {
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       mats.forEach((mat: any) => {
-        if (mat.color) mat.userData.targetFadeMix = target;
+        if (mat.color && mat.userData.targetFadeMix !== target) {
+          mat.userData.targetFadeMix = target;
+          fadeAnimating = true;
+        }
       });
     }
 
-    function updateMeshFade(mesh: THREE.Mesh) {
+    // time-based: progress moves linearly at a fixed rate (continuous when the target flips
+    // mid-way, so rapid switching never jumps), the applied value is eased with smoothstep.
+    // Returns true while still animating.
+    function updateMeshFade(mesh: THREE.Mesh, step: number) {
+      let animating = false;
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       mats.forEach((mat: any) => {
         if (!mat.color || !mat.userData.originalColor) return;
@@ -332,12 +343,12 @@ export default function Hero() {
         const target = mat.userData.targetFadeMix ?? 0;
         if (current === target) return;
 
-        const next =
-          Math.abs(target - current) < 0.001
-            ? target
-            : THREE.MathUtils.lerp(current, target, HOVER_FADE_SPEED);
+        const progress =
+          target > current ? Math.min(target, current + step) : Math.max(target, current - step);
+        if (progress !== target) animating = true;
+        mat.userData.fadeMix = progress;
+        const next = progress * progress * (3 - 2 * progress); // smoothstep ease in-out
 
-        mat.userData.fadeMix = next;
         if (mat.userData.fadeUniform) mat.userData.fadeUniform.value = next;
         mat.color
           .copy(mat.userData.originalColor)
@@ -353,8 +364,9 @@ export default function Hero() {
         }
 
         // video screens (unlit material): dim the picture
-        if (mat.userData.dimOnFade) mat.color.multiplyScalar(1 - HOVER_EMISSIVE_DIM * next);
+        if (mat.userData.dimOnFade) mat.color.multiplyScalar(1 - HOVER_VIDEO_DIM * next);
       });
+      return animating;
     }
 
     // every mesh of the city + the building group it belongs to (null = roads, trees, ground...)
@@ -365,8 +377,14 @@ export default function Hero() {
 
       let p: THREE.Object3D | null = mesh;
       while (p && !p.name.endsWith("_building_grp")) p = p.parent;
-      fadeMeshes.push({ mesh, owner: p ? p.name : null });
+      const owner = p ? p.name : null;
+      fadeMeshes.push({ mesh, owner });
+      meshOwner.set(mesh, owner);
     }
+
+    // cached mesh -> owning *_building_grp (same rule as click), so hover never walks the tree
+    const meshOwner = new Map<THREE.Object3D, string | null>();
+    let hoveredOwner: string | null = null; // building currently shown in colour by hover
 
     function highlightOtherBuildings(activeName: string) {
       // everything except the active building fades (other buildings, roads, trees, ground...)
@@ -471,7 +489,15 @@ export default function Hero() {
 
       if (mixer) mixer.update(delta);
 
-      fadeMeshes.forEach(({ mesh }) => updateMeshFade(mesh));
+      // only walk the city's materials while a fade is actually in progress
+      if (fadeAnimating) {
+        const step = Math.min(delta, 0.1) / HOVER_FADE_DURATION;
+        let still = false;
+        for (let i = 0; i < fadeMeshes.length; i++) {
+          if (updateMeshFade(fadeMeshes[i].mesh, step)) still = true;
+        }
+        fadeAnimating = still;
+      }
 
       if (
         currentScreen === "main" &&
@@ -548,40 +574,42 @@ export default function Hero() {
         currentScreen === "main" &&
         introState.finished &&
         !isUserControllingCamera &&
-        !isMouseMoving &&
         !flyState.isFlying &&
         !isReturningToMain
       ) {
-        raycaster.setFromCamera(mouse, camera);
+        // resolve the hovered *_building_grp with the same ownership rule as click.
+        // Hits on non-service groups (metro, curve, dummy HQ back) count as "no building".
+        let owner: string | null = null;
+        if (hoverPointerInside) {
+          raycaster.setFromCamera(hoverMouse, camera);
+          const intersects = raycaster.intersectObjects(
+            Object.values(buildingGroups),
+            true,
+          );
+          const hit = intersects.length > 0 ? intersects[0].object : null;
+          const name = hit ? (meshOwner.get(hit) ?? null) : null;
+          if (name && isHoverable(name)) owner = name;
+        }
 
-        const intersects = raycaster.intersectObjects(
-          Object.values(buildingGroups),
-          true,
-        );
-
-        if (intersects.length > 0) {
-          let obj: THREE.Object3D | null = intersects[0].object;
-
-          while (obj && !obj.name.endsWith("_grp")) {
-            obj = obj.parent;
+        if (owner) {
+          hoverLeaveTime = 0;
+          if (owner !== hoveredOwner) {
+            hoveredOwner = owner;
+            hoveredBuilding = buildingGroups[owner] ?? null;
+            highlightOtherBuildings(owner); // previous fades out, new fades in, same frame
           }
-
-          if (obj && obj !== hoveredBuilding) {
-            hoveredBuilding = obj;
-
-            const modelName = obj.name;
-            if (isHoverable(modelName)) {
-              highlightOtherBuildings(modelName);
-            } else {
-              resetBuildingColors();
-            }
-          }
-        } else {
-          if (hoveredBuilding) {
+        } else if (hoveredOwner) {
+          // brief grace over roads / gaps so moving between buildings never flashes the whole city
+          hoverLeaveTime += delta;
+          if (hoverLeaveTime >= HOVER_LEAVE_GRACE || !hoverPointerInside) {
+            hoveredOwner = null;
             hoveredBuilding = null;
+            hoverLeaveTime = 0;
             resetBuildingColors();
           }
         }
+      } else if (currentScreen !== "main") {
+        hoveredOwner = null; // click / info / back own the colours while away from main
       }
 
       renderer.domElement.style.cursor =
@@ -631,7 +659,6 @@ export default function Hero() {
           // reset all motion leftovers
           hoveredBuilding = null;
           mouseMovedAfterIntro = false;
-          isMouseMoving = false;
           mouseDeltaX = 0;
           mouseDeltaY = 0;
           prevMouseX = mouse.x;
@@ -930,19 +957,30 @@ export default function Hero() {
       prevMouseX = newMouseX;
       prevMouseY = newMouseY;
 
+      // hover uses canvas-relative coordinates (correct when the page is scrolled)
+      const rect = renderer.domElement.getBoundingClientRect();
+      hoverPointerInside =
+        event.clientX >= rect.left &&
+        event.clientX <= rect.right &&
+        event.clientY >= rect.top &&
+        event.clientY <= rect.bottom;
+      hoverMouse.set(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1,
+      );
+
       if (introState.finished) mouseMovedAfterIntro = true;
-
-      // Detect movement
-      isMouseMoving = true;
-
-      if (mouseStopTimer) clearTimeout(mouseStopTimer);
-
-      mouseStopTimer = setTimeout(() => {
-        isMouseMoving = false;
-      }, 150); // hover activates after mouse stops
+      // (hover no longer waits for the mouse to stop: it resolves every frame)
     };
 
     window.addEventListener("mousemove", handleMouseMove);
+
+    // pointer left the window / tab lost focus: restore the city
+    const handlePointerLeave = () => {
+      hoverPointerInside = false;
+    };
+    document.documentElement.addEventListener("mouseleave", handlePointerLeave);
+    window.addEventListener("blur", handlePointerLeave);
 
     function loadRoadshowModule() {
       controls.enableZoom = false;
@@ -971,7 +1009,6 @@ export default function Hero() {
       restoreIsolatedBuilding();
       resetBuildingColors();
       mouseMovedAfterIntro = false;
-      isMouseMoving = false;
       isUserControllingCamera = true;
 
       // freeze controls immediately so there is no settling / damping shake
@@ -1189,7 +1226,6 @@ export default function Hero() {
 
         mouseMovedAfterIntro = false;
         hoveredBuilding = null;
-        isMouseMoving = false;
         isUserControllingCamera = true;
 
         const screen: BuildingScreen | undefined = buildingScreens[obj.name];
@@ -1298,6 +1334,8 @@ export default function Hero() {
 
       window.removeEventListener("resize", handleResize);
       window.removeEventListener("mousemove", handleMouseMove);
+      document.documentElement.removeEventListener("mouseleave", handlePointerLeave);
+      window.removeEventListener("blur", handlePointerLeave);
       window.removeEventListener("click", handleClick);
       if (flyState.tween) {
         flyState.tween.kill();
