@@ -6,6 +6,7 @@ import { GLTFLoader, GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { createThreeBase } from "./lib/threeSetup";
 import { cameraTargets } from "./lib/cameraTargets";
+import { fitBoxToRegion, getViewRegion } from "./lib/fitCamera";
 import {
   createCameraRig,
   createFlyState,
@@ -877,6 +878,10 @@ export default function Hero() {
 
           if (modelsLoaded === totalModels) {
             modelsReady = true;
+
+            // fit the resting home view to the actual city bounds (before intro starts)
+            if (modelCache.all_services) computeHomeBox(modelCache.all_services);
+            fitHomeView();
             console.log("All models loaded.");
 
             const finishLoad = () => {
@@ -940,7 +945,42 @@ export default function Hero() {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
+
+      // re-fit framing once the resize settles (debounced, no per-event work)
+      if (refitTimer) clearTimeout(refitTimer);
+      refitTimer = setTimeout(refitAfterResize, 150);
     };
+    let refitTimer: ReturnType<typeof setTimeout> | null = null;
+
+    function refitAfterResize() {
+      refitTimer = null;
+      if (isDisposed || !modelsReady) return;
+      const shift = fitHomeView(); // also updates the intro end if it is still running
+      if (!shift) return;
+
+      if (
+        currentScreen === "main" &&
+        introState.finished &&
+        !flyState.isFlying &&
+        !isReturningToMain
+      ) {
+        // keep any current steering/pan offset, move the whole view by the new fit delta
+        camera.position.add(shift.position);
+        controls.target.add(shift.target);
+        cameraRig.position.copy(camera.position);
+        cameraRig.target.copy(controls.target);
+        panOrigin.add(shift.target);
+        camera.lookAt(controls.target);
+      } else if (currentScreen === "info" && selectedBuilding && !flyState.isFlying) {
+        const pos = camera.position.clone();
+        const tgt = controls.target.clone();
+        // isolated building: the group is the only visible part, so its box is the framing
+        fitServiceView(selectedBuilding, pos, tgt);
+        camera.position.copy(pos);
+        controls.target.copy(tgt);
+        camera.lookAt(tgt);
+      }
+    }
 
     window.addEventListener("resize", handleResize);
 
@@ -1161,42 +1201,66 @@ export default function Hero() {
       return center;
     }
 
-    // Pan camera + target sideways (view direction unchanged) so the building sits in the
-    // middle of the area left of the right-hand info panel.
-    function shiftForInfoPanel(
+    // Frame the selected building's real bounds (Box3 of its group) from the incoming view
+    // direction, left of the info card and below the header, with a safe margin.
+    const SERVICE_MARGIN = 0.08;
+    const HOME_MARGIN = 0.05;
+    const _fitDir = new THREE.Vector3();
+    const _fitBox = new THREE.Box3();
+
+    function fitServiceView(
+      building: THREE.Object3D,
       position: THREE.Vector3,
       target: THREE.Vector3,
-      building: THREE.Object3D,
     ) {
-      const W = window.innerWidth;
-      if (W < 768) return; // panel covers the screen on small viewports
-      const panelFrac = (Math.min(360, W - 32) + 32) / W;
+      _fitDir.subVectors(position, target);
+      _fitBox.setFromObject(building);
+      fitBoxToRegion({
+        camera,
+        boxes: [_fitBox],
+        viewDirection: _fitDir,
+        region: getViewRegion({ withInfoPanel: true, margin: SERVICE_MARGIN }),
+        outPosition: position,
+        outTarget: target,
+      });
+    }
 
-      const cam = camera.clone();
-      cam.position.copy(position);
-      cam.lookAt(target);
-      cam.updateMatrixWorld(true);
+    // Home view: same direction as the original resting camera, distance/offset fitted to the
+    // whole city (road ring + every *_building_grp; metro backdrop and GROUND_PLANE excluded).
+    const HOME_VIEW_DIR = endCameraPosition.clone().sub(endTarget);
+    const homeBoxes: THREE.Box3[] = [];
+    const HOME_MAX_DISTANCE = 80; // portrait phones: do not shrink the city into a dot
 
-      const center = new THREE.Box3().setFromObject(building).getCenter(new THREE.Vector3());
-      const inCam = center.clone().applyMatrix4(cam.matrixWorldInverse);
-      const depth = -inCam.z;
-      if (depth <= 0) return;
+    function computeHomeBox(model: THREE.Object3D) {
+      homeBoxes.length = 0;
+      const road = model.getObjectByName("road");
+      if (road) homeBoxes.push(new THREE.Box3().setFromObject(road));
+      Object.entries(buildingGroups).forEach(([name, grp]) => {
+        if (name.endsWith("_building_grp")) homeBoxes.push(new THREE.Box3().setFromObject(grp));
+      });
+    }
 
-      const halfWidth = depth * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * cam.aspect;
-      const dx = inCam.x - -panelFrac * halfWidth; // current minus desired (camera space x)
-
-      // vertical: centre in the visible area below the ~72px header
-      const halfHeight = depth * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
-      const headerFrac = 72 / window.innerHeight;
-      const dy = inCam.y - -headerFrac * halfHeight;
-
-      const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0);
-      right.y = 0;
-      right.normalize();
-      const up = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
-      const shift = right.multiplyScalar(dx).add(up.multiplyScalar(dy));
-      position.add(shift);
-      target.add(shift);
+    // returns the world-space shift applied to the resting view (for resize)
+    function fitHomeView() {
+      if (homeBoxes.length === 0) return null;
+      const oldPos = endCameraPosition.clone();
+      const oldTarget = endTarget.clone();
+      const ok = fitBoxToRegion({
+        camera,
+        boxes: homeBoxes,
+        maxDistance: HOME_MAX_DISTANCE,
+        viewDirection: HOME_VIEW_DIR,
+        region: getViewRegion({ withInfoPanel: false, margin: HOME_MARGIN }),
+        outPosition: endCameraPosition,
+        outTarget: endTarget,
+      });
+      if (!ok) return null;
+      introState.endPosition.copy(endCameraPosition);
+      introState.endTarget.copy(endTarget);
+      return {
+        position: endCameraPosition.clone().sub(oldPos),
+        target: endTarget.clone().sub(oldTarget),
+      };
     }
 
     const handleClick = (event: MouseEvent) => {
@@ -1251,10 +1315,11 @@ export default function Hero() {
             .add(destinationTarget);
         }
 
-        // info panel mode: keep clicked building in color, grey the others
+        // info panel mode: keep clicked building in color, grey the others, and frame the
+        // building's real bounds (preset view direction kept) left of the info card
         if (!openSecondScreen) {
           highlightOtherBuildings(obj.name);
-          shiftForInfoPanel(destinationPosition, destinationTarget, obj);
+          fitServiceView(obj, destinationPosition, destinationTarget);
         }
 
         controls.enableZoom = true;
@@ -1333,6 +1398,7 @@ export default function Hero() {
       renderer.domElement.remove();
 
       window.removeEventListener("resize", handleResize);
+      if (refitTimer) clearTimeout(refitTimer);
       window.removeEventListener("mousemove", handleMouseMove);
       document.documentElement.removeEventListener("mouseleave", handlePointerLeave);
       window.removeEventListener("blur", handlePointerLeave);
