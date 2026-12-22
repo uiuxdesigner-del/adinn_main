@@ -115,6 +115,10 @@ export function startFlyToTarget(params: {
     duration: duration ?? flyState.duration,
     ease: ease ?? "power3.inOut",
     overwrite: "auto",
+    // driven manually from the render loop (updateFlyAnimation) so the camera is written
+    // exactly once per rendered frame: a GSAP-ticker update runs on a different RAF callback
+    // than the three.js loop, which made the fly judder.
+    paused: true,
     onUpdate: () => {
       camera.position.set(
         tweenState.px,
@@ -157,7 +161,10 @@ export function updateFlyAnimation(params: {
   const { camera, controls, flyState } = params;
 
   if (flyState.isFlying) {
-    camera.lookAt(controls.target);
+    const tween = flyState.tween;
+    // clamp so a long frame (tab switch) does not skip the move
+    if (tween) tween.totalTime(tween.totalTime() + Math.min(params.delta, 1 / 30));
+    if (flyState.isFlying) camera.lookAt(controls.target);
     return false;
   }
 

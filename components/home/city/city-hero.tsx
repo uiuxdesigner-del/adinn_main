@@ -45,6 +45,23 @@ export default function Hero() {
     let mouseMovedAfterIntro = false;
     let targetAzimuth = 0;
     let targetPolar = 0;
+    let returnToken = 0; // invalidates the delayed "return finished" callback when a new move starts
+
+    // OrbitControls keeps damped rotate/pan momentum (_sphericalDelta/_panOffset) between
+    // updates. Programmatic moves disable controls without draining it, so the leftover was
+    // applied in one jump at the next controls.update() (start of Back and right after return).
+    function stopControlsMomentum() {
+      const c = controls as unknown as {
+        _sphericalDelta?: THREE.Spherical;
+        _panOffset?: THREE.Vector3;
+        _scale?: number;
+      };
+      c._sphericalDelta?.set(0, 0, 0);
+      c._panOffset?.set(0, 0, 0);
+      if (c._scale !== undefined) c._scale = 1;
+    }
+    let steerAzimuth = NaN; // NaN = re-read from controls next time steering runs
+    let steerPolar = NaN;
     let isDisposed = false;
     let isReturningToMain = false;
     let introCanStart = false;
@@ -432,6 +449,9 @@ export default function Hero() {
       panOffset.setLength(PAN_LIMIT).add(panOrigin).sub(controls.target);
       controls.target.add(panOffset);
       camera.position.add(panOffset);
+      // drain the damped pan momentum, else damping pushes out and the clamp pulls back
+      // every frame (edge jitter after a drag on empty space)
+      (controls as unknown as { _panOffset?: THREE.Vector3 })._panOffset?.set(0, 0, 0);
     }
 
     /* CAMERA INTRO */
@@ -439,12 +459,20 @@ export default function Hero() {
     const clock = new THREE.Clock();
     const cameraSpeed = 1.25;
     let animationId: number;
+    const floatOffset = new THREE.Vector3();
+    const FLOAT_AMPLITUDE = 0.06;
+    const FLOAT_FADE = 0.8; // seconds to fade the float in/out
+    let floatWeight = 0;
 
     function animate() {
       if (isDisposed) return;
       animationId = requestAnimationFrame(animate);
 
       const delta = clock.getDelta();
+
+      // remove last frame's floating offset so controls / fly / restore see the base pose
+      camera.position.sub(floatOffset);
+      floatOffset.set(0, 0, 0);
 
       /* CAMERA INTRO ANIMATION */
       if (
@@ -485,6 +513,8 @@ export default function Hero() {
 
           targetAzimuth = controls.getAzimuthalAngle();
           targetPolar = controls.getPolarAngle();
+          steerAzimuth = NaN;
+          steerPolar = NaN;
         }
       }
 
@@ -530,9 +560,14 @@ export default function Hero() {
           controls.maxPolarAngle,
         );
 
-        // current camera angles
-        const currentAzimuth = controls.getAzimuthalAngle();
-        const currentPolar = controls.getPolarAngle();
+        // commanded angles (not the damped actual angles): feeding the lagging actual angle
+        // back into the lerp while OrbitControls damping is on overshoots and wobbles
+        if (Number.isNaN(steerAzimuth)) {
+          steerAzimuth = controls.getAzimuthalAngle();
+          steerPolar = controls.getPolarAngle();
+        }
+        const currentAzimuth = steerAzimuth;
+        const currentPolar = steerPolar;
 
         // smooth interpolation
         const smooth = 0.08;
@@ -550,6 +585,8 @@ export default function Hero() {
 
         controls.rotateLeft(currentAzimuth - newAzimuth);
         controls.rotateUp(currentPolar - newPolar);
+        steerAzimuth = newAzimuth;
+        steerPolar = newPolar;
 
         mouseDeltaX = 0;
         mouseDeltaY = 0;
@@ -621,16 +658,30 @@ export default function Hero() {
           : "";
 
       /* FLOATING CAMERA */
-      if (
+      // weight eases 0<->1 so the float never switches on/off in one frame. Pressing the mouse
+      // (OrbitControls "start") used to drop the offset instantly and re-add it 100 ms after
+      // release: a visible snap on every click, on empty space and on buildings alike.
+      const floatActive =
         introState.finished &&
         currentScreen === "main" &&
         !flyState.isFlying &&
-        !isUserControllingCamera &&
         !isReturningToMain &&
-        activeDestination !== "wallPainting"
-      ) {
-        camera.position.x += Math.sin(clock.elapsedTime * 0.2) * 0.001;
-        camera.position.y += Math.cos(clock.elapsedTime * 0.2) * 0.001;
+        activeDestination !== "wallPainting";
+      floatWeight = floatActive
+        ? Math.min(1, floatWeight + delta / FLOAT_FADE)
+        : flyState.isFlying || currentScreen !== "main"
+          ? 0 // fly / info own the camera absolutely; offset already folded into the fly start
+          : Math.max(0, floatWeight - delta / FLOAT_FADE);
+      if (floatWeight > 0) {
+        // bounded offset around the base pose (removed again at the start of next frame);
+        // the old per-frame "+=" integrated into a phase-dependent drift of ~0.3 units, so
+        // home never looked the same twice and it fought OrbitControls damping
+        floatOffset.set(
+          -Math.cos(clock.elapsedTime * 0.2) * FLOAT_AMPLITUDE * floatWeight,
+          Math.sin(clock.elapsedTime * 0.2) * FLOAT_AMPLITUDE * floatWeight,
+          0,
+        );
+        camera.position.add(floatOffset);
       }
 
       /* CAMERA FLY */
@@ -678,6 +729,7 @@ export default function Hero() {
           controls.minPolarAngle = Math.PI / 2.45;
           controls.maxPolarAngle = Math.PI / 2.42;
 
+          stopControlsMomentum();
           controls.update();
           setPanOrigin();
 
@@ -689,9 +741,13 @@ export default function Hero() {
 
           targetAzimuth = controls.getAzimuthalAngle();
           targetPolar = controls.getPolarAngle();
+          steerAzimuth = NaN;
+          steerPolar = NaN;
 
           // wait a tiny bit before allowing main logic again
+          const token = ++returnToken;
           setTimeout(() => {
+            if (isDisposed || token !== returnToken) return; // a newer move owns the state
             isUserControllingCamera = false;
             isReturningToMain = false;
           }, 120);
@@ -919,6 +975,8 @@ export default function Hero() {
 
                 targetAzimuth = controls.getAzimuthalAngle();
                 targetPolar = controls.getPolarAngle();
+          steerAzimuth = NaN;
+          steerPolar = NaN;
               }
 
               onComplete?.();
@@ -1054,7 +1112,9 @@ export default function Hero() {
       // freeze controls immediately so there is no settling / damping shake
       controls.enabled = false;
       controls.enableDamping = false;
+      stopControlsMomentum();
       controls.update();
+      returnToken++;
 
       // show main city immediately, no reload
       setMainSceneVisible(true);
@@ -1263,7 +1323,28 @@ export default function Hero() {
       };
     }
 
+    // only a real click on the canvas selects: not clicks on the header / cards over it,
+    // and not the release of a pan/rotate drag
+    const pointerDownAt = { x: 0, y: 0, valid: false };
+    const handleCanvasPointerDown = (event: PointerEvent) => {
+      pointerDownAt.x = event.clientX;
+      pointerDownAt.y = event.clientY;
+      pointerDownAt.valid = true;
+    };
+    renderer.domElement.addEventListener("pointerdown", handleCanvasPointerDown);
+    const CLICK_DRAG_TOLERANCE = 6; // px
+
     const handleClick = (event: MouseEvent) => {
+      if (event.target !== renderer.domElement) return;
+      if (
+        !pointerDownAt.valid ||
+        Math.hypot(event.clientX - pointerDownAt.x, event.clientY - pointerDownAt.y) >
+          CLICK_DRAG_TOLERANCE
+      ) {
+        pointerDownAt.valid = false;
+        return;
+      }
+      pointerDownAt.valid = false;
       const clickMouse = new THREE.Vector2(
         (event.clientX / window.innerWidth) * 2 - 1,
         -(event.clientY / window.innerHeight) * 2 + 1,
@@ -1286,6 +1367,13 @@ export default function Hero() {
       }
 
       if (obj && isHoverable(obj.name)) {
+        // same building clicked again while its fly is running: keep the current move
+        if (flyState.isFlying && obj === selectedBuilding) return;
+        // replacing a running fly: start with speed (ease-out) instead of from rest,
+        // otherwise the camera brakes to zero and re-accelerates (visible jerk)
+        const replacingFly = flyState.isFlying;
+        returnToken++;
+        stopControlsMomentum();
         console.log("✅ CLICK DETECTED:", obj.name);
 
         mouseMovedAfterIntro = false;
@@ -1331,8 +1419,8 @@ export default function Hero() {
           flyState,
           destinationPosition,
           destinationTarget,
-          duration: 2.5,
-          ease: "power4.inOut",
+          duration: replacingFly ? 1.8 : 2.5,
+          ease: replacingFly ? "power3.out" : "power4.inOut",
         });
 
         controls.enabled = false;
@@ -1403,6 +1491,7 @@ export default function Hero() {
       document.documentElement.removeEventListener("mouseleave", handlePointerLeave);
       window.removeEventListener("blur", handlePointerLeave);
       window.removeEventListener("click", handleClick);
+      renderer.domElement.removeEventListener("pointerdown", handleCanvasPointerDown);
       if (flyState.tween) {
         flyState.tween.kill();
       }
